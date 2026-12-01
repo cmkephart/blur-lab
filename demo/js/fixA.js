@@ -15,7 +15,7 @@ const diffImg = makeCanvas(SW, SH), dctx = diffImg.getContext("2d");
 
 const patches = Array.from({ length: COLS * ROWS }, () => ({ e: 0, angle: 0 }));
 const diffMap = new Float32Array(SW * SH);   // |this frame − last frame| per low-res pixel
-let ranked = [], prevGray = null;
+let ranked = [], prevGray = null, newest = 0;
 
 export function resizeA(W, H) {
   outA.width = tmp.width = W; outA.height = tmp.height = H;
@@ -28,6 +28,10 @@ export const topPatches = n => ranked.slice(0, n);
 export const motionLevel = () => Math.min(1, (patches[ranked[0]]?.e || 0) * 6);
 // The same, uncapped, so peaks above "full" can still be told apart.
 export const motionRaw = () => patches[ranked[0]]?.e || 0;
+// True when the newest frame visibly differs from the one before. False for a repeated frame,
+// which footage shot at about 15 fps and stored at 30 fps has every other frame, so freezing
+// there would show no motion at all in step 1. (Also false for a still scene.)
+export const frameMoved = () => newest > 0.01;
 // Patch i's motion score (0–100, same scale as "Motion in frame"), direction and grid cell.
 export const patchInfo = i => ({
   score: Math.round(Math.min(1, patches[i].e * 6) * 100), angle: patches[i].angle,
@@ -42,6 +46,7 @@ const rectOf = i => {
 // ---------- motion: frame difference + block matching per patch ----------
 export function analyzeMotion(src) {
   const g = downscaleGray(sctx, src, SW, SH);
+  newest = 0;
   if (prevGray) {
     for (let p = 0; p < patches.length; p++) {
       const x0 = (p % COLS) * PW, y0 = Math.floor(p / COLS) * PH;
@@ -50,6 +55,7 @@ export function analyzeMotion(src) {
         const k = y * SW + x; diffMap[k] = Math.abs(g[k] - prevGray[k]); diff += diffMap[k];
       }
       const e = diff / (PW * PH * 255);
+      newest = Math.max(newest, e);
       if (e > 0.01) {
         const [bdx, bdy] = blockMatch(g, prevGray, SW, SH, x0, y0, PW, PH, SEARCH, 2);
         if (bdx || bdy) patches[p].angle = Math.atan2(bdy, bdx);

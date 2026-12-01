@@ -4,7 +4,7 @@
 // Bright, Chen & Zelek, MMSports '23 (arXiv 2309.01010). Captions always show, so the tour
 // still gets its message across with the voice off or where the browser has no speech.
 import { $, $$ } from "./util.js";
-import { motionLevel, motionRaw, topPatches, patchInfo } from "./fixA.js";
+import { motionLevel, motionRaw, frameMoved, topPatches, patchInfo } from "./fixA.js";
 import { pose, armScore } from "./pose.js";
 import { setWalkA, setRange } from "./ui.js";
 
@@ -32,9 +32,10 @@ const check = t => { if (t !== token) throw new Stopped(); };
 const wait = (ms, t) => new Promise((ok, no) => setTimeout(() => (t === token ? ok() : no(new Stopped())), ms));
 
 // The most natural English voice available: Edge's "Natural" voices, then Google's,
-// then Apple's Samantha, then any US or other English voice.
-function pickVoice() {
-  const en = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+// then Apple's Samantha, then any US or other English voice. Offline, only voices
+// installed on the device (localService) can speak, so the online ones are skipped.
+function pickVoice(localOnly = !navigator.onLine) {
+  const en = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang) && (!localOnly || v.localService));
   for (const re of [/natural/i, /google us english/i, /samantha/i, /en[-_]us/i]) {
     const v = en.find(v => re.test(v.name) || re.test(v.lang)); if (v) return v;
   }
@@ -59,8 +60,14 @@ function say(text, t) {
     const guard = setTimeout(() => finish(false), readMs * 2 + 1500);   // speech can stall with no end event
     if (!voiceOn || !synth || !voice) return finish(false);
     const u = utterance = new SpeechSynthesisUtterance(text);
+    let started = false;
     u.voice = voice; u.lang = voice.lang;
+    u.onstart = () => { started = true; };
     u.onend = () => finish(true); u.onerror = () => finish(false);
+    // A voice that hasn't started within 2.5 s is stuck: typically an online voice on wifi with
+    // no internet, which never reports an error. Switch to a voice installed on the device, or
+    // to captions only if that was one, so the rest of the tour keeps its pace.
+    setTimeout(() => { if (!started && !settled) { voice = voice.localService ? null : pickVoice(true); synth.cancel(); finish(false); } }, 2500);
     synth.speak(u);
   });
 }
@@ -70,14 +77,15 @@ function say(text, t) {
 // pitcher's stride rather than the release). True if motion reached TRIGGER.
 async function catchMoment(t) {
   const t0 = performance.now();
-  let peak = 0, peakT = 0;
+  let peak = 0, peakT = 0, falling = false;
   for (;;) {
     check(t);
     if (api.isFrozen()) return motionLevel() >= TRIGGER;   // the viewer froze it first
     const now = performance.now(), raw = motionRaw();
     if (peak) {
-      if (raw < peak * 0.9 || now - peakT > PEAK_MS) { api.setFrozen(true); return true; }
-      peak = Math.max(peak, raw);
+      if (raw < peak * 0.9 || now - peakT > PEAK_MS) falling = true; else peak = Math.max(peak, raw);
+      // freeze on a new frame, not a repeated one (which would show no motion in step 1)
+      if (falling && (frameMoved() || now - peakT > PEAK_MS + 500)) { api.setFrozen(true); return true; }
     } else if (motionLevel() >= TRIGGER && now - t0 > SETTLE_MS && (api.isLive() || api.videoTime() > SEAM_S)) { peak = raw; peakT = now; }
     else if (now - t0 > WAIT_MS) { api.setFrozen(true); return false; }
     await wait(30, t);
@@ -104,7 +112,12 @@ async function tour(t) {
 
   check(t); progress(1);
   if (api.isFrozen()) await say("I'll use the frame you froze.", t);
-  else {
+  else if (api.isPitch()) {   // the pitcher clip's release time is known, so land exactly on it
+    api.playPitchToRelease();
+    await say("Watch the pitch. I'll freeze it at the release.", t);
+    for (let i = 0; i < 60 && !api.isFrozen(); i++) await wait(100, t);
+    await say("There: the release. The arm moves faster than the camera can freeze it.", t);
+  } else {
     const caught = catchMoment(t); caught.catch(() => {});
     await say(api.isLive() ? "Swing your arm as fast as you can. I'll freeze the moment it blurs."
                            : "Watch the video. I'll freeze the moment something moves fast.", t);
@@ -169,13 +182,13 @@ export function stopTour() {
 function startTour() {
   const t = ++token; playing = true;
   synth?.cancel();
-  if (synth && !voice) voice = pickVoice();
+  if (synth) voice = pickVoice();   // re-pick each time: the connection may have changed
   $("#tourBtn").textContent = "Stop the tour"; $("#tourCap").hidden = false;
   tour(t).catch(e => { if (!(e instanceof Stopped)) console.error(e); })
          .finally(() => { if (t === token) stopTour(); });
 }
 
-// a: { isReady, isLive, isFrozen, setFrozen, videoTime } from main.js
+// a: { isReady, isLive, isFrozen, setFrozen, videoTime, isPitch, playPitchToRelease } from main.js
 export function initTourA(a) {
   api = a;
   if (synth) { voice = pickVoice(); synth.addEventListener("voiceschanged", () => { voice = pickVoice(); }); }
@@ -185,6 +198,6 @@ export function initTourA(a) {
     $("#voiceBtn").setAttribute("aria-pressed", String(voiceOn)); $("#voiceBtn").textContent = voiceOn ? "Voice on" : "Voice off";
   });
   // Anything the viewer does to take over ends the tour, so it never fights them.
-  $$(".steps button, #walkA button, #walkBack, #walkNext, #switchSrc, #sourceBtn, #uploadBtn, #introBtn").forEach(b => b.addEventListener("click", stopTour));
+  $$(".steps button, #walkA button, #walkBack, #walkNext, #switchSrc, #sourceBtn, #uploadBtn, #introBtn, #replayBtn, #releaseBtn").forEach(b => b.addEventListener("click", stopTour));
   document.addEventListener("keydown", e => { if (e.key === "Escape") stopTour(); });
 }

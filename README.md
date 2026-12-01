@@ -18,11 +18,11 @@ Browsers only allow webcam access on `https://` pages or on `localhost`, so doub
 1. Open a terminal in the `demo` folder.
 2. Run `python3 -m http.server` (on Windows, `py -m http.server` also works).
 3. Open http://localhost:8000 in Chrome, Edge or Firefox.
-4. Click **Turn on camera**, or **Use a video file** if you have no webcam. To switch later, click **Upload a video** or **Camera or video** at the top of the page.
+4. The first screen offers **Play the pitch** (the built-in clip), **Use my camera** (which opens the intro and only then asks for the camera) or **upload a video**. To switch later, click **Upload a video** or **Camera or video** at the top of the page.
 
-The first time you load it, it needs internet to download the pose model (about 5 MB) and the MediaPipe library. Everything runs in your browser. No video is uploaded anywhere.
+It runs with no internet connection: the MediaPipe library, the pose model and the font are in `demo/vendor` (see its README). Everything runs in your browser. No video is uploaded anywhere. Before a live demo, rehearse once with wifi off.
 
-**Pitcher clip:** `demo/sample.mp4` is a 4.5-second clip of a pitcher throwing, at normal speed (29.97 fps), so the arm blurs at release. A **Try a pitcher clip** button shows it to visitors who don't want to use their camera. Replace the file to use a different clip; the button only appears while a `sample.mp4` exists.
+**Pitcher clip:** `demo/sample.mp4` is a 4.5-second clip of a pitcher throwing at normal speed, so the arm blurs at release. The file is 29.97 fps, but the phone captured about 15 distinct frames a second during the throw, so most frames appear twice. The page handles this: every freeze waits for a new frame. **Play the pitch** plays it from the start and freezes at the release. While it's the source, **Jump to release** and **Replay pitch** sit under the video, and the Fix A tour freezes at the release. The release time (3.17 s) is the `data-release` attribute of `#sampleBtn` in `index.html`; update it if you replace the clip. The clip buttons only appear while a `sample.mp4` exists.
 
 **Hosting:** the `demo` folder is a static site, published with GitHub Pages from the `main` branch (root). Any change pushed to `main` goes live at the link above within a minute or two.
 
@@ -67,6 +67,6 @@ demo/index.html  the whole site: HTML, CSS and JavaScript in one file
 
 ## Credits
 
-Pose tracking: Google MediaPipe Tasks Vision 0.10.14, loaded from the jsDelivr CDN. Font: Archivo, from Google Fonts.
+Pose tracking: Google MediaPipe Tasks Vision 0.10.14 and the Pose Landmarker (lite) model, Apache-2.0, served from `demo/vendor`. Font: Archivo (SIL Open Font License), from Google Fonts, served from `demo/vendor`.
 
 Pitcher clip (`demo/sample.mp4`): "Matt Belisle of the St.Louis Cardinals 2015" by Johnmaxmena2, via Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Matt_Belisle_of_the_St.Louis_Cardinals_2015.webm), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Trimmed to 15.0–19.5 s and re-encoded to H.264; the trimmed clip is shared under the same license.

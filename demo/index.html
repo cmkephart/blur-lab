@@ -4,13 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blur Lab: why fast motion breaks robot vision</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
+<!-- Landing (main.js): the pitch first, the camera only on request. "Use my camera" opens the intro below. -->
+<section id="landing" class="landing" role="dialog" aria-modal="true" aria-labelledby="landingTitle">
+  <video id="landingVideo" src="sample.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video>
+  <div class="landing-shade"></div>
+  <div class="landing-copy">
+    <p class="landing-kicker">Blur Lab · Robot perception</p>
+    <h2 id="landingTitle">Why fast motion breaks pose tracking</h2>
+    <p class="lede">A pitcher's arm moves faster than the camera can freeze it. Watch a pose tracker lose the arm, then see how two research teams fixed it.</p>
+    <div class="landing-actions">
+      <button class="btn big" id="playPitchBtn">Play the pitch</button>
+      <button class="btn quiet big" id="useCamBtn">Use my camera</button>
+      <label class="landing-upload" for="fileIn" tabindex="0" id="landingUpload">or upload a video</label>
+    </div>
+    <p class="landing-note">Your camera stays off unless you choose it. Everything runs in your browser.</p>
+  </div>
+</section>
+
 <section id="intro" class="intro" role="dialog" aria-modal="true" aria-label="Introduction">
   <canvas id="introCanvas" width="640" height="480" aria-hidden="true"></canvas>
   <div class="intro-shade"></div>
@@ -68,7 +82,7 @@
         <div class="row">
           <button class="btn" id="camBtn">Turn on camera</button>
           <label class="btn quiet" for="fileIn" tabindex="0" id="fileLabel">Use a video file</label>
-          <button class="btn quiet" id="sampleBtn" hidden>Try a pitcher clip</button>
+          <button class="btn quiet" id="sampleBtn" data-release="3.17" hidden>Try a pitcher clip</button>
           <input type="file" id="fileIn" accept="video/*" hidden>
         </div>
         <p class="err" id="startErr" hidden></p>
@@ -98,6 +112,11 @@
         <span class="tag b">B</span>
         <figcaption id="cap4"></figcaption>
       </figure>
+    </div>
+    <!-- pitcher clip only (main.js): land on the release reliably when presenting -->
+    <div class="clip-tools" id="clipTools" hidden>
+      <button class="btn small" id="releaseBtn">Jump to release</button>
+      <button class="btn quiet small" id="replayBtn">Replay pitch</button>
     </div>
     <!-- guided tour (tour.js): captions for the voice-over, and a ring on the patch being discussed -->
     <div class="tour-cap" id="tourCap" hidden>
