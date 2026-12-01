@@ -1,0 +1,68 @@
+# Blur Lab: why fast motion breaks robot vision
+
+**Try it live:** https://cmkephart.github.io/blur-lab/demo/ (works in Chrome, Edge or Firefox; allow the camera when asked)
+
+Blur Lab is a website that runs in your browser. You break a pose tracker by swinging your arm in front of your webcam. Then you try out two research methods for making pose models robust to motion blur, and compare them side by side.
+
+**Course concept:** perception at the limits of the sensor. A 30 fps camera smears anything fast, and that includes a robot arm, a drone's view, or a person moving near a robot. The demo covers optical flow, human pose estimation, event cameras, and data augmentation for robustness.
+
+## Papers
+
+- **Fix A:** J. Bright, Y. Chen, J. Zelek. *Mitigating Motion Blur for Robust 3D Baseball Player Pose Modeling for Pitch Analysis.* MMSports '23 (ACM Multimedia workshop). https://arxiv.org/abs/2309.01010
+- **Fix B:** Y. Kim, H. Cho, K.-J. Yoon. *From Sharp to Blur: Unsupervised Domain Adaptation for 2D Human Pose Estimation Under Extreme Motion Blur Using Event Cameras.* arXiv 2025. https://arxiv.org/abs/2507.22438
+
+## How to run it
+
+Browsers only allow webcam access on `https://` pages or on `localhost`, so double-clicking `index.html` may not turn the camera on. Do this instead:
+
+1. Open a terminal in the `demo` folder.
+2. Run `python3 -m http.server` (on Windows, `py -m http.server` also works).
+3. Open http://localhost:8000 in Chrome, Edge or Firefox.
+4. Click **Turn on camera**, or **Use a video file** if you have no webcam.
+
+The first time you load it, it needs internet to download the pose model (about 5 MB) and the MediaPipe library. Everything runs in your browser. No video is uploaded anywhere.
+
+**Optional sample clip:** put a short video named `sample.mp4` in the `demo` folder, ideally someone swinging an arm fast. A **Try the sample clip** button will then appear for visitors who don't want to use their camera.
+
+**Hosting:** the `demo` folder is a static site, published with GitHub Pages from the `main` branch (root). Any change pushed to `main` goes live at the link above within a minute or two.
+
+## What to do on each step
+
+| Step | What you do | What to notice |
+|---|---|---|
+| 1. Break the tracker | Wave slowly, then swing an arm as fast as you can | The skeleton goes from blue to dashed red, the readout drops to "Slipping" or "Lost you", and the slip counter goes up |
+| 2. Fix A: flow patches | Press **space** mid-swing to freeze, then move the sliders | Only the top-ranked grid patches get blurred. With 3 or more stacked filters a warning appears, matching the paper's Table 2 (shown as a chart) |
+| 3. Fix B: event camera | Freeze mid-swing and lower the event threshold | Events (red brighter, blue darker) only fire on moving edges. The blur follows each region's own motion and length |
+| 4. Compare | Freeze mid-swing | The original frame and both training images side by side, with how well the same pose model tracks the arms in each |
+
+## How each method is implemented here
+
+**Fix A (`analyzeMotion`, `buildBlurA`)**
+1. Each frame is shrunk to 80×60 and compared with the previous one. This measures motion in the paper's 4×5 grid.
+2. Patches are ranked by motion, and block matching gives each patch's direction.
+3. The top *N* patches are smeared along that direction by averaging shifted copies. The paper's oriented kernel is normalized the same way, so brightness is preserved. "Blur filters stacked" repeats the blur.
+
+**Fix B (`analyzeEvents`, `buildBlurB`)**
+1. **Simulated events:** at 160 px wide, a pixel fires an event each time its log brightness moves more than the threshold *C* away from its level at its last event. This is the standard event-camera model used by simulators such as ESIM.
+2. **Motion from events:** the image is split into 8×8 blocks. Only blocks with at least 4 events are treated as moving, and block matching gives their motion. Motion is interpolated between blocks to get a value for every pixel.
+3. **Blur synthesis, as in the paper:** the sharp frame is forward-warped along each pixel's motion to 2N + 1 moments (N = 5, so 11). The copies are averaged, and pixels the warp leaves empty (holes) are skipped.
+
+**Pose model:** MediaPipe Pose Landmarker (lite). Three separate instances run, one each for the live image, the A image and the B image, because video mode tracks from frame to frame. "Arms tracked" is the lower of the two arms' average shoulder/elbow/wrist visibility.
+
+## Simplifications (what differs from the papers)
+
+- Neither paper's model is retrained. The page shows the **training images** each method would create, and how an off-the-shelf model reacts to them. A lower score on a training image means it is a harder example, not that the method is worse.
+- Fix A uses block matching in place of the GMA optical-flow network.
+- Fix B simulates events from a 30 fps webcam. A real event camera fires with microsecond timing. The paper also gets motion from a self-supervised event-based flow network rather than block matching, and adds a "blur translation" step plus a teacher–student training stage. None of those are reproduced here.
+- The two papers use different datasets and metrics (loss without units vs. mAP), so their reported numbers can't be compared directly.
+
+## Files
+
+```
+README.md        this file
+demo/index.html  the whole site: HTML, CSS and JavaScript in one file
+```
+
+## Credits
+
+Pose tracking: Google MediaPipe Tasks Vision 0.10.14, loaded from the jsDelivr CDN. Font: Archivo, from Google Fonts.
