@@ -45,6 +45,8 @@
         <input type="range" id="shutterN" min="3" max="6" value="4">
         <output id="shutterNOut">4</output>
       </span>
+      <label class="btn quiet small" for="fileIn" tabindex="0" id="uploadBtn">Upload a video</label>
+      <button class="btn quiet small" id="sourceBtn">Camera or video</button>
       <button class="btn quiet small" id="introBtn">Back to intro</button>
     </div>
     <p class="shutter-hint" id="shutterHint" hidden></p>
@@ -66,7 +68,7 @@
         <div class="row">
           <button class="btn" id="camBtn">Turn on camera</button>
           <label class="btn quiet" for="fileIn" tabindex="0" id="fileLabel">Use a video file</label>
-          <button class="btn quiet" id="sampleBtn" hidden>Try the sample clip</button>
+          <button class="btn quiet" id="sampleBtn" hidden>Try a pitcher clip</button>
           <input type="file" id="fileIn" accept="video/*" hidden>
         </div>
         <p class="err" id="startErr" hidden></p>
@@ -97,6 +99,12 @@
         <figcaption id="cap4"></figcaption>
       </figure>
     </div>
+    <!-- guided tour (tour.js): captions for the voice-over, and a ring on the patch being discussed -->
+    <div class="tour-cap" id="tourCap" hidden>
+      <p id="tourText" aria-live="polite"></p>
+      <div class="tour-bar" aria-hidden="true"><div id="tourFill"></div></div>
+    </div>
+    <div class="tour-spot" id="tourSpot" hidden aria-hidden="true"></div>
   </section>
 
   <aside class="panel">
@@ -121,31 +129,66 @@
     <div data-panel="flow" hidden>
       <h2>Fix A: blur only where things moved</h2>
       <p class="cite">Bright, Chen &amp; Zelek, MMSports 2023</p>
-      <p>Fake the blur in training images, but only in the grid patches where optical flow says real motion happened. Freeze a frame mid-swing, then play with the settings.</p>
-      <div class="ctl"><label for="nPatch">Patches to blur <output id="nPatchOut">3</output></label><input type="range" id="nPatch" min="1" max="10" value="3"></div>
-      <div class="ctl"><label for="nPass">Blur filters stacked <output id="nPassOut">2</output></label><input type="range" id="nPass" min="0" max="5" value="2"></div>
-      <div class="chart" aria-label="Chart of the paper's Table 2: pose loss by number of blur filters">
-        <svg id="ablation" viewBox="0 0 320 120" role="img"></svg>
-      </div>
-      <p class="hint">The paper's Table 2: pose loss (lower is better) for each filter count. The highlighted bar matches your slider.</p>
-      <div class="warn" id="tooMuch" hidden>The paper found 3 or more filters made the pose model worse than using no blur at all. Too much augmentation backfires.</div>
-      <div class="ctl"><label for="len">Blur length <output id="lenOut">24 px</output></label><input type="range" id="len" min="4" max="60" value="24"></div>
-      <div class="ctl"><label for="dirMode">Blur direction</label>
-        <select id="dirMode"><option value="motion">Follow each patch's motion</option><option value="fixed">Fixed angle</option></select>
-      </div>
-      <div class="ctl" id="angleCtl" hidden><label for="angle">Angle <output id="angleOut">0°</output></label><input type="range" id="angle" min="0" max="180" value="0"></div>
-      <label class="check"><input type="checkbox" id="showHeat" checked> Show motion heatmap</label>
-      <label class="check"><input type="checkbox" id="poseOnA" checked> Run the pose model on the blurred image</label>
+      <p>Fake the blur in training images, but only in the grid patches where optical flow says real motion happened. Freeze a frame mid-swing, then step through how it works.</p>
       <div class="actions">
-        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
-        <button class="btn quiet" id="paperBtn">Use the paper's best settings</button>
+        <button class="btn" id="tourBtn">Play the guided tour</button>
+        <button class="btn quiet" id="voiceBtn" aria-pressed="true">Voice on</button>
       </div>
-      <ol class="how">
-        <li>Compare each frame with the one before to measure motion in a 4×5 grid.</li>
-        <li>Rank the patches by how much they moved and pick the top few.</li>
-        <li>Smear only those patches along their direction of motion.</li>
-        <li>Train the pose model on these images so real blur stops fooling it.</li>
+      <p class="hint">About 2 minutes, spoken and captioned. It freezes a fast moment from your camera or video, then explains each step using that frame's own numbers.</p>
+      <!-- Walk-through: each step changes what the two canvases show (fixA.js renderFlow).
+           Controls inside [data-from="n"] appear from step n on, so step 4 shows them all. -->
+      <ol class="walk" id="walkA" aria-label="How Fix A works, step by step">
+        <li><button data-step="1" aria-pressed="true"><span>1</span>What moved?</button></li>
+        <li><button data-step="2" aria-pressed="false"><span>2</span>Rank the patches</button></li>
+        <li><button data-step="3" aria-pressed="false"><span>3</span>Smear only those</button></li>
+        <li><button data-step="4" aria-pressed="false"><span>4</span>Train on it</button></li>
       </ol>
+      <div class="say" id="walkSay" aria-live="polite">
+        <div data-step="1">
+          <p>This frame is compared with the one just before it. Pixels that changed glow amber and pixels that stayed put go dark, so your swinging arm lights up and the wall disappears.</p>
+          <p class="hint">The paper does this with GMA, an optical flow network that also gives every pixel a direction. This page uses a lighter stand-in: frame differences plus block matching.</p>
+        </div>
+        <div data-step="2" hidden>
+          <p>Next, the frame is cut into a 4×5 grid of 20 patches. Each patch gets a motion score: how much changed inside it. The patches are ranked and only the top few go on. Each arrow shows which way its patch moved.</p>
+          <p class="hint">Try the Patches to blur slider below. The paper's best setting is 3.</p>
+        </div>
+        <div data-step="3" hidden>
+          <p>Each chosen patch is smeared along its arrow, the way a slow shutter smears a moving arm. Everything else stays sharp, so the fake blur lands where real blur would, not over the whole picture.</p>
+          <p class="hint">Blurring the whole frame would smear the still background too, which never happens when only the arm moves.</p>
+        </div>
+        <div data-step="4" hidden>
+          <p>Images like the one on the right become training data. The joint labels come from the sharp frame, so the pose model learns where an arm is even when it's a smear.</p>
+          <p>How much blur is enough? Move Blur filters stacked: in the paper's Table 2, 2 filters gave the lowest pose loss, and 3 or more did worse than no blur at all.</p>
+          <p class="hint">The skeleton on the right comes from an off-the-shelf model that never trained on blur. When it slips, that's a hard training example, which is exactly what Fix A wants to create.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn quiet" id="walkBack">Back</button>
+        <button class="btn" id="walkNext">Next</button>
+        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
+      </div>
+      <p class="hint">Presenting? Press → and ← to step through, and space to freeze.</p>
+      <div data-from="2">
+        <div class="ctl"><label for="nPatch">Patches to blur <output id="nPatchOut">3</output></label><input type="range" id="nPatch" min="1" max="10" value="3"></div>
+        <label class="check"><input type="checkbox" id="showHeat" checked> Show motion heatmap</label>
+      </div>
+      <div data-from="3">
+        <div class="ctl"><label for="len">Blur length <output id="lenOut">24 px</output></label><input type="range" id="len" min="4" max="60" value="24"></div>
+        <div class="ctl"><label for="dirMode">Blur direction</label>
+          <select id="dirMode"><option value="motion">Follow each patch's motion</option><option value="fixed">Fixed angle</option></select>
+        </div>
+        <div class="ctl" id="angleCtl" hidden><label for="angle">Angle <output id="angleOut">0°</output></label><input type="range" id="angle" min="0" max="180" value="0"></div>
+      </div>
+      <div data-from="4">
+        <div class="ctl"><label for="nPass">Blur filters stacked <output id="nPassOut">2</output></label><input type="range" id="nPass" min="0" max="5" value="2"></div>
+        <div class="chart" aria-label="Chart of the paper's Table 2: pose loss by number of blur filters">
+          <svg id="ablation" viewBox="0 0 320 120" role="img"></svg>
+        </div>
+        <p class="hint">The paper's Table 2: pose loss (lower is better) for each filter count. The highlighted bar matches your slider.</p>
+        <div class="warn" id="tooMuch" hidden>The paper found 3 or more filters made the pose model worse than using no blur at all. Too much augmentation backfires.</div>
+        <label class="check"><input type="checkbox" id="poseOnA" checked> Run the pose model on the blurred image</label>
+        <div class="actions"><button class="btn quiet" id="paperBtn">Use the paper's best settings</button></div>
+      </div>
     </div>
 
     <!-- STEP 3: METHOD B -->
@@ -209,6 +252,7 @@
 <footer>
   <p><b>Fix A:</b> Bright, Chen and Zelek, <a href="https://arxiv.org/abs/2309.01010">“Mitigating Motion Blur for Robust 3D Baseball Player Pose Modeling for Pitch Analysis”</a> (MMSports ’23). <b>Fix B:</b> Kim, Cho and Yoon, <a href="https://arxiv.org/abs/2507.22438">“From Sharp to Blur: Unsupervised Domain Adaptation for 2D Human Pose Estimation Under Extreme Motion Blur Using Event Cameras”</a> (arXiv 2025).</p>
   <p>Pose tracking by MediaPipe. Simplifications: motion for A is measured with block matching, a lightweight stand-in for the GMA optical flow network the paper uses. For B, events are simulated from the webcam (as in event simulators such as ESIM), and motion comes from block matching in regions where events fired, standing in for the paper's event-based flow network. Neither page trains a model; it shows the training images each method creates.</p>
+  <p><b>Pitcher clip:</b> <a href="https://commons.wikimedia.org/wiki/File:Matt_Belisle_of_the_St.Louis_Cardinals_2015.webm">“Matt Belisle of the St.Louis Cardinals 2015”</a> by Johnmaxmena2, via Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Trimmed to 4.5 seconds and re-encoded; the trimmed clip is shared under the same license.</p>
 </footer>
 </body>
 </html>

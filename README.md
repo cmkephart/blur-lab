@@ -18,11 +18,11 @@ Browsers only allow webcam access on `https://` pages or on `localhost`, so doub
 1. Open a terminal in the `demo` folder.
 2. Run `python3 -m http.server` (on Windows, `py -m http.server` also works).
 3. Open http://localhost:8000 in Chrome, Edge or Firefox.
-4. Click **Turn on camera**, or **Use a video file** if you have no webcam.
+4. Click **Turn on camera**, or **Use a video file** if you have no webcam. To switch later, click **Upload a video** or **Camera or video** at the top of the page.
 
 The first time you load it, it needs internet to download the pose model (about 5 MB) and the MediaPipe library. Everything runs in your browser. No video is uploaded anywhere.
 
-**Optional sample clip:** put a short video named `sample.mp4` in the `demo` folder, ideally someone swinging an arm fast. A **Try the sample clip** button will then appear for visitors who don't want to use their camera.
+**Pitcher clip:** `demo/sample.mp4` is a 4.5-second clip of a pitcher throwing, at normal speed (29.97 fps), so the arm blurs at release. A **Try a pitcher clip** button shows it to visitors who don't want to use their camera. Replace the file to use a different clip; the button only appears while a `sample.mp4` exists.
 
 **Hosting:** the `demo` folder is a static site, published with GitHub Pages from the `main` branch (root). Any change pushed to `main` goes live at the link above within a minute or two.
 
@@ -31,7 +31,7 @@ The first time you load it, it needs internet to download the pose model (about 
 | Step | What you do | What to notice |
 |---|---|---|
 | 1. Break the tracker | Wave slowly, then swing an arm as fast as you can | The skeleton goes from blue to dashed red, the readout drops to "Slipping" or "Lost you", and the slip counter goes up |
-| 2. Fix A: flow patches | Press **space** mid-swing to freeze, then move the sliders | Only the top-ranked grid patches get blurred. With 3 or more stacked filters a warning appears, matching the paper's Table 2 (shown as a chart) |
+| 2. Fix A: flow patches | Press **Play the guided tour**, or press **space** mid-swing to freeze and step through 1–4 yourself (→ / ←) | The tour freezes a fast moment and explains each step aloud, with captions, using that frame's own numbers. Only the top-ranked grid patches get blurred. With 3 or more stacked filters a warning appears, matching the paper's Table 2 (shown as a chart) |
 | 3. Fix B: event camera | Freeze mid-swing and lower the event threshold | Events (red brighter, blue darker) only fire on moving edges. The blur follows each region's own motion and length |
 | 4. Compare | Freeze mid-swing | The original frame and both training images side by side, with how well the same pose model tracks the arms in each |
 
@@ -41,6 +41,8 @@ The first time you load it, it needs internet to download the pose model (about 
 1. Each frame is shrunk to 80×60 and compared with the previous one. This measures motion in the paper's 4×5 grid.
 2. Patches are ranked by motion, and block matching gives each patch's direction.
 3. The top *N* patches are smeared along that direction by averaging shifted copies. The paper's oriented kernel is normalized the same way, so brightness is preserved. "Blur filters stacked" repeats the blur.
+
+**Fix A guided tour (`demo/js/tour.js`)**: spoken with the browser's built-in speech (Web Speech API), with captions that always show, so it still works muted or without speech. It works on any source: it waits for fast motion, freezes just after the motion peaks (or uses a frame you froze yourself), then walks through steps 1–4, quoting that frame's patch score, direction and pose confidence. Figures quoted come from the paper: Tables 2–5 (filters, patch count, patch type, results). The most natural voice is in Microsoft Edge, which has "Natural" voices; Chrome uses Google's voice.
 
 **Fix B (`analyzeEvents`, `buildBlurB`)**
 1. **Simulated events:** at 160 px wide, a pixel fires an event each time its log brightness moves more than the threshold *C* away from its level at its last event. This is the standard event-camera model used by simulators such as ESIM.
@@ -66,3 +68,5 @@ demo/index.html  the whole site: HTML, CSS and JavaScript in one file
 ## Credits
 
 Pose tracking: Google MediaPipe Tasks Vision 0.10.14, loaded from the jsDelivr CDN. Font: Archivo, from Google Fonts.
+
+Pitcher clip (`demo/sample.mp4`): "Matt Belisle of the St.Louis Cardinals 2015" by Johnmaxmena2, via Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Matt_Belisle_of_the_St.Louis_Cardinals_2015.webm), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Trimmed to 15.0–19.5 s and re-encoded to H.264; the trimmed clip is shared under the same license.

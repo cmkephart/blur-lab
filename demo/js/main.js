@@ -4,8 +4,9 @@ import { pose, loadPose, detect, drawSkeleton } from "./pose.js";
 import { analyzeMotion, motionLevel, resizeA, renderFlow } from "./fixA.js";
 import { analyzeEvents, eventStats, resizeB, renderEvent } from "./fixB.js";
 import { renderCompare } from "./compare.js";
-import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats } from "./ui.js";
+import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats, initWalkA, stepWalkA } from "./ui.js";
 import { runIntro } from "./intro.js";
+import { initTourA, stopTour } from "./tour.js";
 
 const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.loop = true;
@@ -122,17 +123,23 @@ function loop() {
 // ---------- step navigation ----------
 const LAYOUT = {
   break:   { figs: [1], caps: ["What the robot sees, with its pose estimate in blue"] },
-  flow:    { figs: [1, 2], tag: "A", caps: ["Motion per patch: brighter means more movement", "<b>Fix A</b> training image: only the top patches are blurred"] },
+  flow:    { figs: [1, 2], tag: "A" },   // captions come from CAPS_A, one pair per walk-through step
   event:   { figs: [1, 2], tag: "B", caps: ["Simulated event camera: red got brighter, blue got darker, yellow arrows show motion", "<b>Fix B</b> training image: every moving region is smeared along its own motion"] },
   compare: { figs: [1, 2, 3, 4], caps: ["Original frame", "Simulated events", "<b>Fix A</b> training image", "<b>Fix B</b> training image"] }
 };
+const CAPS_A = [
+  ["What changed since the last frame: amber means movement", "The training image, untouched so far"],
+  ["Motion score (0–100) for each of the 20 patches, top ones ranked", "The training image, still untouched"],
+  ["The top patches, with arrows showing which way they moved", "<b>Fix A</b> training image: the top patches smeared along their motion"],
+  ["Motion per patch: brighter means more movement", "<b>Fix A</b> training image: only the top patches are blurred"],
+];
 function setView(v) {
   view = v; dirty = true;
   $$(".steps button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   $$("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== v; });
   const L = LAYOUT[v];
   [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i); });
-  L.caps.forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
+  (v === "flow" ? CAPS_A[controls.stepA - 1] : L.caps).forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
   const tag = $("#tag2"); tag.hidden = !L.tag; if (L.tag) { tag.textContent = L.tag; tag.className = "tag " + L.tag.toLowerCase(); }
   $("#canvases").classList.toggle("two", L.figs.length > 1);
 }
@@ -148,14 +155,24 @@ function setFrozen(f) {
 $$(".steps button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 $("#camBtn").addEventListener("click", startCamera);
 $("#fileIn").addEventListener("change", e => { const f = e.target.files[0]; if (f) startUrl(URL.createObjectURL(f), "Video: " + f.name, true); e.target.value = ""; });
-$("#fileLabel").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } });
-$("#sampleBtn").addEventListener("click", () => startUrl("sample.mp4", "Sample clip", false));
-$("#switchSrc").addEventListener("click", () => { stopSource(); $("#canvases").hidden = true; $("#startCard").hidden = false; $("#switchSrc").hidden = true; $("#srcInfo").textContent = "No source yet"; });
+// "Use a video file" on the start card and "Upload a video" in the header both open the file picker.
+$$("#fileLabel, #uploadBtn").forEach(l => l.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } }));
+$("#sampleBtn").addEventListener("click", () => startUrl("sample.mp4", "Pitcher clip", false));
+// Back to the start card (camera, video file or pitcher clip): from the panel's "Change source"
+// link, or the header's always-visible "Camera or video" button.
+const chooseSource = () => { stopSource(); $("#canvases").hidden = true; $("#startCard").hidden = false; $("#switchSrc").hidden = true; $("#srcInfo").textContent = "No source yet"; };
+$("#switchSrc").addEventListener("click", chooseSource);
+$("#sourceBtn").addEventListener("click", chooseSource);
 $$(".freeze").forEach(b => b.addEventListener("click", () => setFrozen(!frozen)));
 document.addEventListener("keydown", e => {
   if (e.code === "Space" && ready && !introOpen && !["INPUT", "SELECT", "BUTTON", "LABEL"].includes(document.activeElement.tagName)) { e.preventDefault(); setFrozen(!frozen); }
+  // Fix A walk-through: arrow keys, or a presentation clicker (which sends Page Up / Page Down)
+  const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+  if (step && view === "flow" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkA(step); }
 });
 initUI(() => { dirty = true; });
+initWalkA(() => setView(view));
+initTourA({ isReady: () => ready, isLive: () => !!stream, isFrozen: () => frozen, setFrozen, videoTime: () => video.currentTime });
 initShutterUI(onShutterChange);
 $("#introBtn").addEventListener("click", showIntro);
 

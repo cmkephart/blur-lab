@@ -11,19 +11,28 @@ const SEARCH = 3;                       // block-matching radius, in low-res px
 const small = makeCanvas(SW, SH), sctx = readableCtx(small);
 const outA = makeCanvas(), actx = outA.getContext("2d");
 const tmp = makeCanvas(), tctx = tmp.getContext("2d");
+const diffImg = makeCanvas(SW, SH), dctx = diffImg.getContext("2d");
 
 const patches = Array.from({ length: COLS * ROWS }, () => ({ e: 0, angle: 0 }));
+const diffMap = new Float32Array(SW * SH);   // |this frame − last frame| per low-res pixel
 let ranked = [], prevGray = null;
 
 export function resizeA(W, H) {
   outA.width = tmp.width = W; outA.height = tmp.height = H;
-  prevGray = null;
+  prevGray = null; diffMap.fill(0);
 }
 
 // The n patches with the most motion, highest first.
 export const topPatches = n => ranked.slice(0, n);
 // 0–1 motion level of the busiest patch (drives "Motion in frame").
 export const motionLevel = () => Math.min(1, (patches[ranked[0]]?.e || 0) * 6);
+// The same, uncapped, so peaks above "full" can still be told apart.
+export const motionRaw = () => patches[ranked[0]]?.e || 0;
+// Patch i's motion score (0–100, same scale as "Motion in frame"), direction and grid cell.
+export const patchInfo = i => ({
+  score: Math.round(Math.min(1, patches[i].e * 6) * 100), angle: patches[i].angle,
+  col: i % COLS, row: Math.floor(i / COLS), cols: COLS, rows: ROWS,
+});
 
 const rectOf = i => {
   const { W, H } = frame, c = i % COLS, r = Math.floor(i / COLS), pw = W / COLS, ph = H / ROWS;
@@ -37,7 +46,9 @@ export function analyzeMotion(src) {
     for (let p = 0; p < patches.length; p++) {
       const x0 = (p % COLS) * PW, y0 = Math.floor(p / COLS) * PH;
       let diff = 0;
-      for (let y = y0; y < y0 + PH; y++) for (let x = x0; x < x0 + PW; x++) diff += Math.abs(g[y * SW + x] - prevGray[y * SW + x]);
+      for (let y = y0; y < y0 + PH; y++) for (let x = x0; x < x0 + PW; x++) {
+        const k = y * SW + x; diffMap[k] = Math.abs(g[k] - prevGray[k]); diff += diffMap[k];
+      }
       const e = diff / (PW * PH * 255);
       if (e > 0.01) {
         const [bdx, bdy] = blockMatch(g, prevGray, SW, SH, x0, y0, PW, PH, SEARCH, 2);
@@ -73,12 +84,29 @@ export function buildBlurA(selected, { nPass, len, fixedAngle }) {
   return outA;
 }
 
-// ---------- overlay ----------
-export function drawHeat(ctx, selected, { showHeat, fixedAngle }) {
+// ---------- overlays ----------
+// Walk-through step 1: the scene dimmed, with what changed since the last frame glowing amber.
+function drawDiff(ctx) {
+  const { W, H } = frame, img = dctx.createImageData(SW, SH), p = img.data;
+  for (let i = 0, j = 0; i < SW * SH; i++, j += 4) {
+    const t = Math.min(1, diffMap[i] / 50);   // a change of 50 grey levels or more is full amber
+    p[j] = 255 * t; p[j + 1] = 176 * t; p[j + 2] = 32 * t; p[j + 3] = 255;
+  }
+  dctx.putImageData(img, 0, 0);
+  ctx.drawImage(frame.canvas, 0, 0); ctx.fillStyle = "rgba(0,0,0,.7)"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.drawImage(diffImg, 0, 0, W, H); ctx.restore();
+}
+// showScores: write each patch's 0–100 motion score (same scale as "Motion in frame") in its corner.
+export function drawHeat(ctx, selected, { showHeat, fixedAngle, showScores }) {
   for (let i = 0; i < patches.length; i++) {
     const [x, y, w, h] = rectOf(i);
     if (showHeat) { ctx.fillStyle = `rgba(255,176,32,${Math.min(0.55, patches[i].e * 4).toFixed(3)})`; ctx.fillRect(x, y, w, h); }
     ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    if (showScores) {
+      const s = String(patchInfo(i).score);
+      ctx.font = "700 15px Archivo, system-ui, sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.fillStyle = "#fff";
+      ctx.strokeText(s, x + 8, y + h - 8); ctx.fillText(s, x + 8, y + h - 8);
+    }
   }
   selected.forEach((i, rank) => {
     const [x, y, w, h] = rectOf(i);
@@ -95,9 +123,13 @@ export function drawHeat(ctx, selected, { showHeat, fixedAngle }) {
 }
 
 // ---------- step 2 view ----------
+// opts.stepA is the walk-through step: 1 what moved, 2 rank the patches, 3 smear only those,
+// 4 train on it (the full view). The right canvas stays the sharp frame until step 3.
 export function renderFlow(c1, c2, opts) {
-  const selected = topPatches(opts.nPatch);
-  c1.drawImage(frame.canvas, 0, 0); drawHeat(c1, selected, opts);
+  const selected = topPatches(opts.nPatch), step = opts.stepA;
+  if (step === 1) { drawDiff(c1); c2.drawImage(frame.canvas, 0, 0); return; }
+  c1.drawImage(frame.canvas, 0, 0); drawHeat(c1, selected, { ...opts, showScores: step === 2 });
+  if (step === 2) { c2.drawImage(frame.canvas, 0, 0); return; }
   buildBlurA(selected, opts); c2.drawImage(outA, 0, 0);
-  if (opts.poseOnA) drawSkeleton(c2, detect("a", outA));
+  if (step === 4 && opts.poseOnA) drawSkeleton(c2, detect("a", outA));
 }
