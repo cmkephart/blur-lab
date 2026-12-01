@@ -160,8 +160,9 @@ function setView(v) {
   view = v; dirty = true;
   $$(".steps button").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.view === v)); b.tabIndex = b.dataset.view === v ? 0 : -1; });
   $$("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== v; });
-  const L = LAYOUT[v];
-  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i); });
+  const L = LAYOUT[v], train = v === "flow" && controls.stepA === 4;   // Fix A step 4: the card replaces image 1
+  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i) || (train && i === 1); });
+  $("#trainCard").hidden = !train;
   (v === "flow" ? CAPS_A[controls.stepA - 1] : L.caps).forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
   const tag = $("#tag2"); tag.hidden = !L.tag; if (L.tag) { tag.textContent = L.tag; tag.className = "tag " + L.tag.toLowerCase(); }
   $("#canvases").classList.toggle("two", L.figs.length > 1);
@@ -170,7 +171,11 @@ function setView(v) {
 // ---------- freeze ----------
 function setFrozen(f) {
   frozen = f; $("#frozenBadge").hidden = !f; dirty = true;
-  $$(".freeze").forEach(b => { b.setAttribute("aria-pressed", String(f)); b.textContent = f ? "Resume (space)" : "Freeze frame (space)"; });
+  $$(".freeze").forEach(b => {
+    b.setAttribute("aria-pressed", String(f));
+    b.querySelector(".lbl").textContent = f ? "Resume" : "Freeze";
+    b.querySelector("use").setAttribute("href", f ? "#i-play" : "#i-pause");
+  });
   if (f) video.pause(); else if (ready) video.play().catch(() => {});
 }
 

@@ -1,12 +1,14 @@
 // Guided tour of Fix A, spoken and captioned. It works on whatever is playing (the camera,
 // an uploaded video or the pitcher clip): it freezes a moment of fast motion, then walks
-// through the four steps, quoting that frame's own numbers. Facts and figures come from
-// Bright, Chen & Zelek, MMSports '23 (arXiv 2309.01010). Captions always show, so the tour
-// still gets its message across with the voice off or where the browser has no speech.
+// through the four steps. The voice is pre-recorded (tour-lines.js, audio/tour/), so it sounds
+// human and the same in every browser, offline too; this frame's own numbers appear on screen
+// beside each line. If a recording can't play it falls back to the browser's voice, and
+// captions always show, so the tour gets its message across even with no sound at all.
 import { $, $$ } from "./util.js";
 import { motionLevel, motionRaw, frameMoved, topPatches, patchInfo } from "./fixA.js";
 import { pose, armScore } from "./pose.js";
 import { setWalkA, setRange } from "./ui.js";
+import { LINES } from "./tour-lines.js";
 
 const TRIGGER = 0.5;     // "Motion in frame" level that counts as a fast, blurry moment
 const WAIT_MS = 12000;   // freeze anyway if nothing moves that fast within this time
@@ -23,17 +25,30 @@ const DIRECTION = ["to the right", "down and to the right", "down", "down and to
 const dirIndex = a => ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;   // angle in image coords (y down)
 const pct = v => Math.round(v * 100);
 
+const player = new Audio();   // one element for every line, so Safari lets it play after the first click
 const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
-let api, token = 0, playing = false, voiceOn = true, voice = null;
-let utterance = null;   // held so Chrome can't garbage-collect it mid-line (it would never fire "end")
+let api, token = 0, playing = false, voiceOn = true, voice = null, recordingsOk = true;
+let utterance = null;         // held so Chrome can't garbage-collect it mid-line (it would never fire "end")
+let endVoice = () => {};      // resolves the line that's speaking right now, as not finished
 
 class Stopped extends Error {}
 const check = t => { if (t !== token) throw new Stopped(); };
 const wait = (ms, t) => new Promise((ok, no) => setTimeout(() => (t === token ? ok() : no(new Stopped())), ms));
 
-// The most natural English voice available: Edge's "Natural" voices, then Google's,
-// then Apple's Samantha, then any US or other English voice. Offline, only voices
-// installed on the device (localService) can speak, so the online ones are skipped.
+// ---------- voices ----------
+// Play line id's recording. Resolves true if it played to the end, false if it couldn't play.
+function playRecording(id) {
+  return new Promise(done => {
+    if (!recordingsOk) return done(false);
+    endVoice = () => { player.pause(); done(false); };
+    player.onended = () => done(true);
+    player.onerror = () => { recordingsOk = false; done(false); };   // missing files: stop trying them
+    player.src = `audio/tour/${id}.mp3`;
+    player.play().catch(() => done(false));
+  });
+}
+// The most natural English browser voice: Edge's "Natural" voices, then Google's, then Apple's
+// Samantha, then any US or other English voice. Offline, only voices installed on the device.
 function pickVoice(localOnly = !navigator.onLine) {
   const en = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang) && (!localOnly || v.localService));
   for (const re of [/natural/i, /google us english/i, /samantha/i, /en[-_]us/i]) {
@@ -41,37 +56,40 @@ function pickVoice(localOnly = !navigator.onLine) {
   }
   return en[0] || null;
 }
-
-// Show a line as a caption and speak it. Resolves when the voice finishes, or, with no voice
-// (muted, unsupported, no voices installed, or speech fails), after the time it takes to read.
-function say(text, t) {
-  check(t);
-  $("#tourText").textContent = text;
-  const readMs = text.split(/\s+/).length * 370 + 600;   // about 160 words a minute
-  return new Promise((ok, no) => {
-    const t0 = performance.now();
-    let settled = false;
-    const finish = spoke => {
-      if (settled) return; settled = true; clearTimeout(guard);
-      const elapsed = performance.now() - t0;
-      const rest = spoke && elapsed > readMs * 0.4 ? 0 : Math.max(0, readMs - elapsed);
-      setTimeout(() => (t === token ? ok() : no(new Stopped())), rest + 250);
-    };
-    const guard = setTimeout(() => finish(false), readMs * 2 + 1500);   // speech can stall with no end event
-    if (!voiceOn || !synth || !voice) return finish(false);
+// Fallback: speak with the browser's voice. Resolves true if it finished, false if it couldn't.
+function speakText(text) {
+  return new Promise(done => {
+    if (!synth || !voice) return done(false);
     const u = utterance = new SpeechSynthesisUtterance(text);
     let started = false;
     u.voice = voice; u.lang = voice.lang;
     u.onstart = () => { started = true; };
-    u.onend = () => finish(true); u.onerror = () => finish(false);
-    // A voice that hasn't started within 2.5 s is stuck: typically an online voice on wifi with
-    // no internet, which never reports an error. Switch to a voice installed on the device, or
-    // to captions only if that was one, so the rest of the tour keeps its pace.
-    setTimeout(() => { if (!started && !settled) { voice = voice.localService ? null : pickVoice(true); synth.cancel(); finish(false); } }, 2500);
+    u.onend = () => done(true); u.onerror = () => done(false);
+    endVoice = () => { synth.cancel(); done(false); };
+    // A voice that hasn't started within 2.5 s is stuck (typically an online voice on wifi with
+    // no internet, which never reports an error): switch to a device voice, or to captions only.
+    setTimeout(() => { if (!started) { voice = voice.localService ? null : pickVoice(true); synth.cancel(); done(false); } }, 2500);
     synth.speak(u);
   });
 }
 
+// Show line id as a caption (and `data`, this frame's numbers, beneath it) and voice it.
+// Resolves when the voice finishes, or, with no voice, after the time it takes to read.
+async function say(id, t, data = "") {
+  check(t);
+  const { text, say: spoken = text } = LINES[id];
+  $("#tourText").textContent = text;
+  const d = $("#tourData"); d.textContent = data; d.hidden = !data;
+  const readMs = text.split(/\s+/).length * 370 + 600;   // about 160 words a minute
+  const t0 = performance.now(), limit = new Promise(r => setTimeout(() => r(false), readMs * 2 + 1500));
+  let spoke = false;
+  if (voiceOn) { spoke = await Promise.race([playRecording(id), limit]); if (!spoke) endVoice(); }
+  if (!spoke && voiceOn && t === token) { spoke = await Promise.race([speakText(spoken), limit]); if (!spoke) endVoice(); }
+  const elapsed = performance.now() - t0;
+  await wait((spoke && elapsed > readMs * 0.4 ? 0 : Math.max(0, readMs - elapsed)) + 250, t);
+}
+
+// ---------- catching a moment ----------
 // Wait for a fast moment and freeze on it, just after its motion peaks (the first frame to
 // cross TRIGGER is usually the start of the movement, not its blurriest moment, such as a
 // pitcher's stride rather than the release). True if motion reached TRIGGER.
@@ -102,88 +120,85 @@ function spot(i, fig) {
 }
 const progress = phase => { $("#tourFill").style.width = phase / PHASES * 100 + "%"; };
 
+// ---------- the tour ----------
 async function tour(t) {
   progress(0);
-  if (!api.isReady()) { await say("First, turn on your camera or choose a video. Then press Play the guided tour again.", t); return; }
+  if (!api.isReady()) { await say("needSource", t); return; }
   setWalkA(1);
-  await say("TV cameras film pitchers at 30 frames a second.", t);
-  await say("That's too slow for a throwing arm. It smears into a blur, and pose trackers lose it.", t);
-  await say("Fix A, from the University of Waterloo, trains the tracker to see through that blur. Here's how.", t);
+  await say("hook1", t);
+  await say("hook2", t);
+  await say("hook3", t);
 
   check(t); progress(1);
-  if (api.isFrozen()) await say("I'll use the frame you froze.", t);
+  if (api.isFrozen()) await say("usingYours", t);
   else if (api.isPitch()) {   // the pitcher clip's release time is known, so land exactly on it
     api.playPitchToRelease();
-    await say("Watch the pitch. I'll freeze it at the release.", t);
+    await say("watchPitch", t);
     for (let i = 0; i < 60 && !api.isFrozen(); i++) await wait(100, t);
-    await say("There: the release. The arm moves faster than the camera can freeze it.", t);
+    await say("gotRelease", t);
   } else {
     const caught = catchMoment(t); caught.catch(() => {});
-    await say(api.isLive() ? "Swing your arm as fast as you can. I'll freeze the moment it blurs."
-                           : "Watch the video. I'll freeze the moment something moves fast.", t);
-    const strong = await caught;
-    await say(strong ? "Got it. The frame is frozen." : "Nothing moved very fast, so the blur will be small, but the steps are the same.", t);
+    await say(api.isLive() ? "swing" : "watchVideo", t);
+    await say((await caught) ? "gotIt" : "gentle", t);
   }
 
   check(t); progress(2); setWalkA(1);
-  await say("Step one: find what moved. This frame is compared with the one just before it.", t);
-  await say("Whatever changed glows amber. Whatever stayed still goes dark.", t);
-  await say("The paper does this with GMA, an optical flow network that also measures which way each pixel moved.", t);
+  await say("s1a", t);
+  await say("s1b", t);
+  await say("s1c", t);
 
   check(t); progress(3); setWalkA(2);
   const top = topPatches(1)[0], p = patchInfo(top);
-  await say("Step two: rank the patches. The frame is cut into a 4 by 5 grid, 20 patches in all.", t);
+  await say("s2a", t);
   check(t); spot(top, "#fig1");
-  await say(`The busiest, marked number 1, is ${WHERE_ROW[p.row]}, ${WHERE_COL[p.col]}. It scored ${p.score} out of 100.`, t);
-  await say("Only the top few go on, because real blur only hits what moves fast. The background stays sharp.", t);
-  await say("The paper tried 1, 3, 5, 7 and 9 patches. Three worked best.", t);
+  await say("s2b", t, `This frame: patch #1 is ${WHERE_ROW[p.row]}, ${WHERE_COL[p.col]}, with a motion score of ${p.score} out of 100.`);
+  await say("s2c", t);
+  await say("s2d", t);
 
   check(t); progress(4); setWalkA(3); spot(top, "#fig2");
-  await say("Step three: smear only those patches.", t);
-  await say(`Patch 1 moved ${DIRECTION[dirIndex(p.angle)]}, so it's smeared along that same line.`, t);
-  await say("That's a convolution: each pixel becomes the average of its neighbors along the motion. The weights add up to one, so brightness stays the same.", t);
-  await say("Why smear along the motion? The paper compared options, where lower loss is better.", t);
-  await say("Blacking the patch out scored 2.12. An ordinary blur, 0.99. Blur along the motion, 0.55.", t);
+  await say("s3a", t);
+  await say("s3b", t, `This frame: patch #1 moved ${DIRECTION[dirIndex(p.angle)]}.`);
+  await say("s3c", t);
+  await say("s3d", t);
+  await say("s3e", t);
 
   check(t); progress(5); $("#tourSpot").hidden = true;
   if (!$("#poseOnA").checked) { $("#poseOnA").checked = true; $("#poseOnA").dispatchEvent(new Event("change", { bubbles: true })); }
   setWalkA(4);
-  await say("Step four: train on it. The joint positions from the sharp frame stay as the answers.", t);
-  await say("So the model learns where an arm is, even when the arm is a smear.", t);
+  await say("s4a", t);
+  await say("s4b", t);
   if (pose.state === "ready") {
-    if (!pose.live) await say("No person was found in this frame, so there's no skeleton to compare.", t);
+    if (!pose.live) await say("s4noPerson", t);
     else {
       const sharp = pct(armScore(pose.live)), blurred = pose.a ? pct(armScore(pose.a)) : null;
-      await say(`The pose model on this page never trained on blur. On the sharp frame it's ${sharp} percent sure of the arms. ` +
-        (blurred === null ? "On this training image, it loses the person completely." : `On this training image, ${blurred} percent.`), t);
-      await say(blurred === null || sharp - blurred >= STRUGGLE ? "It struggles, and that makes this a useful training example."
-        : "It copes with this one. Training mixes in many such images, and the ones it finds hard teach it most.", t);
+      await say("s4c", t, `This frame: ${sharp}% sure of the arms on the sharp frame, ` + (blurred === null ? "and it loses the person on the training image." : `${blurred}% on the training image.`));
+      await say(blurred === null || sharp - blurred >= STRUGGLE ? "s4struggles" : "s4copes", t);
     }
   }
-  check(t); $("#ablation").scrollIntoView({ block: "nearest", behavior: "smooth" });
-  await say("How much blur is right? Watch the chart as the filters stack up.", t);
+  check(t);
+  await say("s4d", t);
   for (const n of [0, 1, 2]) { check(t); setRange("nPass", n); await wait(700, t); }
-  await say("No blur scored 1.15. One filter, 0.68. Two filters, 0.55, the best.", t);
+  await say("s4e", t);
   for (const n of [3, 4, 5]) { check(t); setRange("nPass", n); await wait(700, t); }
-  await say("Three or more did worse than no blur at all. Too much blur wipes out the detail the model needs.", t);
+  await say("s4f", t);
   check(t); setRange("nPass", 2);
-  await say("Combined with slow-motion pitching clips from the web, Fix A cut the 2D pose error by 54 percent.", t);
+  await say("s4g", t);
   progress(6);
-  await say("Your turn. Move the sliders, or press space to catch your own moment.", t);
+  await say("outro", t);
 }
 
 export function stopTour() {
   if (!playing) return;
   token++; playing = false;
-  synth?.cancel();
+  endVoice();
   $("#tourCap").hidden = true; $("#tourSpot").hidden = true;
-  $("#tourBtn").textContent = "Play the guided tour";
+  $("#tourBtnLabel").textContent = "Play the guided tour"; $("#tourBtn use").setAttribute("href", "#i-play");
 }
 function startTour() {
-  const t = ++token; playing = true;
-  synth?.cancel();
+  const t = ++token; playing = true; recordingsOk = true;
+  endVoice();
   if (synth) voice = pickVoice();   // re-pick each time: the connection may have changed
-  $("#tourBtn").textContent = "Stop the tour"; $("#tourCap").hidden = false;
+  $("#tourBtnLabel").textContent = "Stop the tour"; $("#tourBtn use").setAttribute("href", "#i-stop"); $("#tourCap").hidden = false;
   tour(t).catch(e => { if (!(e instanceof Stopped)) console.error(e); })
          .finally(() => { if (t === token) stopTour(); });
 }
@@ -194,9 +209,11 @@ export function initTourA(a) {
   if (synth) { voice = pickVoice(); synth.addEventListener("voiceschanged", () => { voice = pickVoice(); }); }
   $("#tourBtn").addEventListener("click", () => (playing ? stopTour() : startTour()));
   $("#voiceBtn").addEventListener("click", () => {
-    voiceOn = !voiceOn; if (!voiceOn) synth?.cancel();   // the caption stays up for its reading time
-    $("#voiceBtn").setAttribute("aria-pressed", String(voiceOn)); $("#voiceBtn").textContent = voiceOn ? "Voice on" : "Voice off";
+    voiceOn = !voiceOn; if (!voiceOn) endVoice();   // the caption stays up for its reading time
+    $("#voiceBtn").setAttribute("aria-pressed", String(voiceOn)); $("#voiceBtnLabel").textContent = voiceOn ? "Voice on" : "Voice off";
+    $("#voiceBtn use").setAttribute("href", voiceOn ? "#i-sound" : "#i-mute");
   });
+  $("#tourStop").addEventListener("click", stopTour);   // the Stop button in the caption bar, beside the video
   // Anything the viewer does to take over ends the tour, so it never fights them.
   $$(".steps button, #walkA button, #walkBack, #walkNext, #switchSrc, #sourceBtn, #uploadBtn, #introBtn, #replayBtn, #releaseBtn").forEach(b => b.addEventListener("click", stopTour));
   document.addEventListener("keydown", e => { if (e.key === "Escape") stopTour(); });

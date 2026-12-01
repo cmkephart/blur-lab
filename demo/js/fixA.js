@@ -1,7 +1,7 @@
 // Fix A (Bright, Chen & Zelek, MMSports '23): blur only the grid patches that moved.
 // analyzeMotion ranks the paper's 4×5 patches by motion; buildBlurA smears the top ones.
-import { makeCanvas, readableCtx, downscaleGray, blockMatch, frame } from "./util.js";
-import { detect, drawSkeleton } from "./pose.js";
+import { $, makeCanvas, readableCtx, downscaleGray, blockMatch, frame } from "./util.js";
+import { pose, detect, drawSkeleton, armScore } from "./pose.js";
 
 const COLS = 5, ROWS = 4;               // the paper's patch grid
 const SW = 80, SH = 60;                 // motion is measured at this low resolution
@@ -137,5 +137,12 @@ export function renderFlow(c1, c2, opts) {
   c1.drawImage(frame.canvas, 0, 0); drawHeat(c1, selected, { ...opts, showScores: step === 2 });
   if (step === 2) { c2.drawImage(frame.canvas, 0, 0); return; }
   buildBlurA(selected, opts); c2.drawImage(outA, 0, 0);
-  if (step === 4 && opts.poseOnA) drawSkeleton(c2, detect("a", outA));
+  if (step === 4) {
+    const lmA = opts.poseOnA ? detect("a", outA) : null;
+    drawSkeleton(c2, lmA);
+    // the step 4 card: how sure the pose model is of the arms, sharp frame vs this training image
+    const show = lm => pose.state !== "ready" ? "–" : lm ? Math.round(armScore(lm) * 100) + "%" : "lost";
+    $("#confSharp").textContent = show(pose.live);
+    $("#confBlur").textContent = opts.poseOnA ? show(lmA) : "–";
+  }
 }

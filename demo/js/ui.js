@@ -135,8 +135,10 @@ export const setRange = (id, v) => { const i = $("#" + id); i.value = v; i.dispa
 
 // onChange fires whenever any panel setting changes, so the view can redraw.
 export function initUI(onChange) {
-  $("aside").addEventListener("input", onChange);
-  $("aside").addEventListener("change", onChange);
+  for (const el of [$("aside"), $("#trainCard")]) {   // the panel, and Fix A's step 4 card in the stage
+    el.addEventListener("input", onChange);
+    el.addEventListener("change", onChange);
+  }
 
   const bindOut = (id, fmt, after) => { const i = $("#" + id), o = $("#" + id + "Out"); const f = () => { o.textContent = fmt(i.value); after && after(+i.value); }; i.addEventListener("input", f); f(); };
   bindOut("nPatch", v => v);

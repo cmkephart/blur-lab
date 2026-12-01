@@ -42,7 +42,13 @@ It runs with no internet connection: the MediaPipe library, the pose model and t
 2. Patches are ranked by motion, and block matching gives each patch's direction.
 3. The top *N* patches are smeared along that direction by averaging shifted copies. The paper's oriented kernel is normalized the same way, so brightness is preserved. "Blur filters stacked" repeats the blur.
 
-**Fix A guided tour (`demo/js/tour.js`)**: spoken with the browser's built-in speech (Web Speech API), with captions that always show, so it still works muted or without speech. It works on any source: it waits for fast motion, freezes just after the motion peaks (or uses a frame you froze yourself), then walks through steps 1–4, quoting that frame's patch score, direction and pose confidence. Figures quoted come from the paper: Tables 2–5 (filters, patch count, patch type, results). The most natural voice is in Microsoft Edge, which has "Natural" voices; Chrome uses Google's voice.
+**Fix A guided tour (`demo/js/tour.js`, script in `demo/js/tour-lines.js`)**
+- **Voice:** a recorded voice (Kokoro-82M, `af_heart`; see `demo/audio/tour/README.md`), the same in every browser and offline. If a recording can't play, it falls back to the browser's voice. Captions always show, so the tour also works muted.
+- **Any source:** with the pitcher clip it freezes at the release. With the camera or a video it freezes just after the motion peaks, or uses a frame you froze yourself.
+- **Steps 1–4:** it walks through them while showing that frame's own numbers (patch position, score, direction, arm confidence) under each caption.
+- **Figures quoted** come from the paper's Tables 2–5 (filters, patch count, patch type, results).
+
+**Step 4 "Train on it":** the Table 2 chart, the blur-filters slider, and the pose model's arm confidence on the sharp frame and the training image take the left image's place. Everything sits next to the training image without scrolling.
 
 **Fix B (`analyzeEvents`, `buildBlurB`)**
 1. **Simulated events:** at 160 px wide, a pixel fires an event each time its log brightness moves more than the threshold *C* away from its level at its last event. This is the standard event-camera model used by simulators such as ESIM.
