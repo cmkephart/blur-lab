@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blur Lab: why fast motion breaks robot vision</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #E9EDF1; --surface: #FFFFFF; --ink: #16202C; --muted: #5A6675;
+  --line: #C9D1DA; --signal: #2C5CFF; --heat: #B87800; --lost: #D93A3F; --ok: #1E8A55;
+  --a: #B87800; --b: #8A3FD1;
+  --stage: #0F151C;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0F151C; --surface: #17202A; --ink: #E7ECF2; --muted: #9AA6B4;
+    --line: #2A3644; --signal: #7C9CFF; --heat: #FFB52E; --lost: #FF6B6F; --ok: #4CC487;
+    --a: #FFB52E; --b: #C08CFF;
+    --stage: #070B10;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 16px/1.5 "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; padding: 28px clamp(16px, 4vw, 48px) 20px; }
+.brand h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; }
+.brand p { margin: 6px 0 0; color: var(--muted); max-width: 52ch; }
+.steps { display: flex; gap: 8px; flex-wrap: wrap; }
+.steps button {
+  border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 8px 16px 8px 8px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 10px;
+}
+.steps button span { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); font-weight: 700; }
+.steps button[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.steps button[aria-selected="true"] span { background: var(--surface); color: var(--ink); }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 0 clamp(16px, 4vw, 48px) 24px; align-items: start; }
+@media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+
+.stage { position: relative; background: var(--stage); border-radius: 14px; padding: 12px; min-height: 360px; }
+.canvases { display: grid; gap: 12px; }
+.canvases.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1180px) { .canvases.two { grid-template-columns: 1fr; } }
+figure { margin: 0; position: relative; }
+figure canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: #000; }
+figcaption { color: #C9D3DE; font-size: 0.875rem; padding: 8px 2px 0; }
+figcaption b { color: #fff; }
+.badge { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.7); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
+.tag { position: absolute; top: 12px; right: 12px; padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; color: #111; }
+.tag.a { background: #FFB52E; } .tag.b { background: #C08CFF; }
+
+.start { display: grid; place-items: center; text-align: center; color: #E7ECF2; min-height: 336px; padding: 24px; }
+.start h2 { margin: 0 0 8px; font-size: 1.5rem; font-weight: 700; }
+.start p { margin: 0 auto 20px; max-width: 44ch; color: #AEB9C6; }
+.start .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.start .err { color: #FF8F92; margin-top: 16px; max-width: 48ch; }
+
+.btn { border: 1.5px solid var(--ink); background: var(--ink); color: var(--surface); border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+.btn.quiet { background: transparent; color: var(--ink); }
+.start .btn { border-color: #E7ECF2; background: #E7ECF2; color: #0F151C; }
+.start .btn.quiet { background: transparent; color: #E7ECF2; }
+.btn[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: #fff; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.panel h2 { margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; }
+.panel h3 { margin: 18px 0 6px; font-size: 1rem; font-weight: 700; }
+.panel p { margin: 0 0 14px; color: var(--muted); font-size: 0.9375rem; }
+.panel .cite { font-size: 0.8125rem; margin-top: -8px; }
+.verdict { font-size: 2.6rem; line-height: 1; font-weight: 800; font-stretch: 75%; margin: 4px 0 4px; transition: color .2s; }
+.verdict.ok { color: var(--ok); } .verdict.slip { color: var(--heat); } .verdict.lost { color: var(--lost); } .verdict.none { color: var(--muted); }
+.meter { margin: 12px 0; }
+.meter label { display: flex; justify-content: space-between; font-size: 0.875rem; font-weight: 600; }
+.meter .bar { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.meter .fill { height: 100%; width: 0%; background: var(--signal); border-radius: 999px; transition: width .12s linear; }
+.meter.motion .fill { background: var(--heat); }
+.meter.ma .fill { background: var(--a); } .meter.mb .fill { background: var(--b); }
+.count { display: flex; align-items: baseline; gap: 10px; margin: 14px 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.count strong { font-size: 2rem; font-weight: 800; font-stretch: 75%; }
+.count span { color: var(--muted); font-size: 0.9375rem; }
+.stat { font-size: 0.875rem; color: var(--muted); margin: 6px 0; }
+.stat b { color: var(--ink); }
+
+.ctl { margin: 14px 0; }
+.ctl label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.9375rem; }
+.ctl output { color: var(--muted); font-weight: 600; }
+.ctl input[type=range] { width: 100%; accent-color: var(--signal); margin-top: 6px; }
+.ctl select { width: 100%; margin-top: 6px; padding: 8px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface); }
+.hint { font-size: 0.8125rem; color: var(--muted); margin-top: 2px; }
+.check { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-weight: 600; font-size: 0.9375rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--signal); }
+.warn { border-left: 4px solid var(--lost); padding: 8px 12px; background: var(--bg); border-radius: 0 8px 8px 0; font-size: 0.875rem; margin: 10px 0; }
+.note { border-left: 4px solid var(--signal); padding: 8px 12px; background: var(--bg); border-radius: 0 8px 8px 0; font-size: 0.875rem; margin: 10px 0; color: var(--muted); }
+.how { margin: 16px 0 0; padding: 14px 0 0 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+.how li { margin-bottom: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chart { margin: 8px 0 4px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font: 600 11px "Archivo", system-ui, sans-serif; }
+.diff { width: 100%; border-collapse: collapse; font-size: 0.8125rem; margin-top: 6px; }
+.diff th, .diff td { text-align: left; vertical-align: top; padding: 7px 6px; border-top: 1px solid var(--line); }
+.diff thead th { border-top: none; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; }
+.diff thead th:nth-child(2) { color: var(--a); } .diff thead th:nth-child(3) { color: var(--b); }
+.diff tbody th { color: var(--muted); font-weight: 600; width: 22%; }
+.source { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.source button { background: none; border: none; padding: 0; color: var(--signal); font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+footer { padding: 0 clamp(16px, 4vw, 48px) 32px; color: var(--muted); font-size: 0.875rem; max-width: 120ch; }
+footer p { margin: 0 0 8px; }
+footer a { color: var(--signal); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Blur Lab</h1>
+    <p>Robots see the world in snapshots. Move fast enough and you smear between them. Break a pose tracker yourself, then compare two research fixes.</p>
+  </div>
+  <nav class="steps" role="tablist" aria-label="Demo steps">
+    <button role="tab" data-view="break" aria-selected="true"><span>1</span>Break the tracker</button>
+    <button role="tab" data-view="flow" aria-selected="false"><span>2</span>Fix A: flow patches</button>
+    <button role="tab" data-view="event" aria-selected="false"><span>3</span>Fix B: event camera</button>
+    <button role="tab" data-view="compare" aria-selected="false"><span>4</span>Compare</button>
+  </nav>
+</header>
+
+<main>
+  <section class="stage" aria-label="Camera view">
+    <div id="startCard" class="start">
+      <div>
+        <h2>Let the robot watch you</h2>
+        <p>Turn on your camera, step back so your upper body and both arms are in view, then follow the prompts. Everything runs in your browser. No video leaves your device.</p>
+        <div class="row">
+          <button class="btn" id="camBtn">Turn on camera</button>
+          <label class="btn quiet" for="fileIn" tabindex="0" id="fileLabel">Use a video file</label>
+          <button class="btn quiet" id="sampleBtn" hidden>Try the sample clip</button>
+          <input type="file" id="fileIn" accept="video/*" hidden>
+        </div>
+        <p class="err" id="startErr" hidden></p>
+      </div>
+    </div>
+    <div class="canvases" id="canvases" hidden>
+      <figure id="fig1">
+        <canvas id="v1" width="640" height="480"></canvas>
+        <span class="badge" id="frozenBadge" hidden>Frozen frame</span>
+        <figcaption id="cap1"></figcaption>
+      </figure>
+      <figure id="fig2" hidden>
+        <canvas id="v2" width="640" height="480"></canvas>
+        <span class="tag" id="tag2" hidden></span>
+        <figcaption id="cap2"></figcaption>
+      </figure>
+      <figure id="fig3" hidden>
+        <canvas id="v3" width="640" height="480"></canvas>
+        <span class="tag a">A</span>
+        <figcaption id="cap3"></figcaption>
+      </figure>
+      <figure id="fig4" hidden>
+        <canvas id="v4" width="640" height="480"></canvas>
+        <span class="tag b">B</span>
+        <figcaption id="cap4"></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <!-- STEP 1 -->
+    <div data-panel="break">
+      <h2>Wave slowly. Then swing fast.</h2>
+      <p>Watch the blue arm lines. On a fast swing your arm smears across the frame and the tracker lags, jumps, or gives up.</p>
+      <div class="verdict none" id="verdict" aria-live="polite">Waiting</div>
+      <p id="verdictSub">Start the camera to begin.</p>
+      <div class="meter"><label>Left arm confidence <span id="lVal">-</span></label><div class="bar"><div class="fill" id="lBar"></div></div></div>
+      <div class="meter"><label>Right arm confidence <span id="rVal">-</span></label><div class="bar"><div class="fill" id="rBar"></div></div></div>
+      <div class="meter motion"><label>Motion in frame <span id="mVal">-</span></label><div class="bar"><div class="fill" id="mBar"></div></div></div>
+      <div class="count"><strong id="slipCount">0</strong><span>times the tracker slipped or lost your arm</span></div>
+      <div class="actions">
+        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
+        <button class="btn quiet" id="resetBtn">Reset count</button>
+      </div>
+      <p class="note">Two research groups attacked this same failure in different ways. Steps 2 and 3 show each fix. Step 4 puts them side by side.</p>
+    </div>
+
+    <!-- STEP 2: METHOD A -->
+    <div data-panel="flow" hidden>
+      <h2>Fix A: blur only where things moved</h2>
+      <p class="cite">Bright, Chen &amp; Zelek, MMSports 2023</p>
+      <p>Fake the blur in training images, but only in the grid patches where optical flow says real motion happened. Freeze a frame mid-swing, then play with the settings.</p>
+      <div class="ctl"><label for="nPatch">Patches to blur <output id="nPatchOut">3</output></label><input type="range" id="nPatch" min="1" max="10" value="3"></div>
+      <div class="ctl"><label for="nPass">Blur filters stacked <output id="nPassOut">2</output></label><input type="range" id="nPass" min="0" max="5" value="2"></div>
+      <div class="chart" aria-label="Chart of the paper's Table 2: pose loss by number of blur filters">
+        <svg id="ablation" viewBox="0 0 320 120" role="img"></svg>
+      </div>
+      <p class="hint">The paper's Table 2: pose loss (lower is better) for each filter count. The highlighted bar matches your slider.</p>
+      <div class="warn" id="tooMuch" hidden>The paper found 3 or more filters made the pose model worse than using no blur at all. Too much augmentation backfires.</div>
+      <div class="ctl"><label for="len">Blur length <output id="lenOut">24 px</output></label><input type="range" id="len" min="4" max="60" value="24"></div>
+      <div class="ctl"><label for="dirMode">Blur direction</label>
+        <select id="dirMode"><option value="motion">Follow each patch's motion</option><option value="fixed">Fixed angle</option></select>
+      </div>
+      <div class="ctl" id="angleCtl" hidden><label for="angle">Angle <output id="angleOut">0°</output></label><input type="range" id="angle" min="0" max="180" value="0"></div>
+      <label class="check"><input type="checkbox" id="showHeat" checked> Show motion heatmap</label>
+      <label class="check"><input type="checkbox" id="poseOnA" checked> Run the pose model on the blurred image</label>
+      <div class="actions">
+        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
+        <button class="btn quiet" id="paperBtn">Use the paper's best settings</button>
+      </div>
+      <ol class="how">
+        <li>Compare each frame with the one before to measure motion in a 4×5 grid.</li>
+        <li>Rank the patches by how much they moved and pick the top few.</li>
+        <li>Smear only those patches along their direction of motion.</li>
+        <li>Train the pose model on these images so real blur stops fooling it.</li>
+      </ol>
+    </div>
+
+    <!-- STEP 3: METHOD B -->
+    <div data-panel="event" hidden>
+      <h2>Fix B: let an event camera say how things moved</h2>
+      <p class="cite">Kim, Cho &amp; Yoon, arXiv 2025</p>
+      <p>An event camera doesn't take frames. Each pixel fires the instant its brightness changes, thousands of times a second, so it never blurs. The paper uses those events to work out how every pixel moved, then smears the sharp image along that motion.</p>
+      <div class="ctl"><label for="evThr">Event threshold <output id="evThrOut">0.15</output></label><input type="range" id="evThr" min="0.05" max="0.5" step="0.01" value="0.15">
+        <div class="hint">How big a brightness change (in log units) fires an event. Lower means more events and more noise.</div></div>
+      <div class="ctl"><label for="bSteps">Warped copies averaged <output id="bStepsOut">11</output></label><input type="range" id="bSteps" min="1" max="5" value="5">
+        <div class="hint">The paper splits the exposure into 2N + 1 moments (N = 5, so 11 copies).</div></div>
+      <div class="ctl"><label for="bStrength">Exposure length <output id="bStrengthOut">1.0×</output></label><input type="range" id="bStrength" min="0.25" max="2.5" step="0.05" value="1">
+        <div class="hint">1× smears each region by the distance it moved between two frames.</div></div>
+      <label class="check"><input type="checkbox" id="showFlow" checked> Show motion arrows from events</label>
+      <label class="check"><input type="checkbox" id="poseOnB" checked> Run the pose model on the blurred image</label>
+      <p class="stat">Events this frame: <b id="evCount">0</b> · Moving regions: <b id="evCells">0</b></p>
+      <div class="actions">
+        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
+        <button class="btn quiet" id="paperBtnB">Use the paper's settings</button>
+      </div>
+      <ol class="how">
+        <li>Record events alongside the normal camera.</li>
+        <li>Estimate per-pixel motion from the events.</li>
+        <li>Warp the sharp image along that motion to 11 moments in the exposure, then average them, skipping holes.</li>
+        <li>Train a teacher on these fake-blur images, then let it pseudo-label real blurry footage for a student. No labels on blurry images are needed.</li>
+      </ol>
+      <p class="note">Your webcam isn't an event camera, so this page simulates one from the change in log brightness between frames. Real event cameras fire with microsecond timing.</p>
+    </div>
+
+    <!-- STEP 4: COMPARE -->
+    <div data-panel="compare" hidden>
+      <h2>Same frame, two fixes</h2>
+      <p>Freeze a frame mid-swing. A puts blur in a few big squares. B smears every moving region along its own path, by as much as it really moved.</p>
+      <div class="meter"><label>Original: arms tracked <span id="cO">-</span></label><div class="bar"><div class="fill" id="cOb"></div></div></div>
+      <div class="meter ma"><label>A training image: arms tracked <span id="cA">-</span></label><div class="bar"><div class="fill" id="cAb"></div></div></div>
+      <div class="meter mb"><label>B training image: arms tracked <span id="cB">-</span></label><div class="bar"><div class="fill" id="cBb"></div></div></div>
+      <p class="hint">The same off-the-shelf pose model looks at all three images. It never trained on either kind of blur, so a lower score means a harder training example, not a worse method. Each paper trains its model on images like these so real blur stops fooling it.</p>
+      <div class="actions"><button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button></div>
+      <h3>How they differ</h3>
+      <table class="diff">
+        <thead><tr><th></th><th>A · 2023</th><th>B · 2025</th></tr></thead>
+        <tbody>
+          <tr><th>Motion from</th><td>Optical flow between video frames</td><td>An event camera next to the video camera</td></tr>
+          <tr><th>Where blur goes</th><td>Top few of 20 grid patches (best: 3)</td><td>Every pixel, using its own motion</td></tr>
+          <tr><th>How it blurs</th><td>One oriented kernel per patch</td><td>Warp the sharp image to 11 moments and average</td></tr>
+          <tr><th>Labels needed</th><td>Labeled frames plus pseudo-labels from slow-motion web clips</td><td>None on blurry images: a teacher pseudo-labels them for a student</td></tr>
+          <tr><th>Hardware</th><td>Any ordinary camera</td><td>Event camera, for training</td></tr>
+          <tr><th>Reported gain</th><td>2D pose loss down 54% (with web clips)</td><td>Pose mAP on blurry images 37.5 → 51.6 (40.4 from the blur alone)</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">The two papers use different datasets and metrics, so their numbers can't be compared directly.</p>
+    </div>
+
+    <div class="source">
+      <span id="srcInfo">No source yet</span>
+      <span><button id="switchSrc" hidden>Change source</button> <span id="fps"></span></span>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <p><b>Fix A:</b> Bright, Chen and Zelek, <a href="https://arxiv.org/abs/2309.01010">“Mitigating Motion Blur for Robust 3D Baseball Player Pose Modeling for Pitch Analysis”</a> (MMSports ’23). <b>Fix B:</b> Kim, Cho and Yoon, <a href="https://arxiv.org/abs/2507.22438">“From Sharp to Blur: Unsupervised Domain Adaptation for 2D Human Pose Estimation Under Extreme Motion Blur Using Event Cameras”</a> (arXiv 2025).</p>
+  <p>Pose tracking by MediaPipe. Simplifications: motion for A is measured with block matching, a lightweight stand-in for the GMA optical flow network the paper uses. For B, events are simulated from the webcam (as in event simulators such as ESIM), and motion comes from block matching in regions where events fired, standing in for the paper's event-based flow network. Neither page trains a model; it shows the training images each method creates.</p>
+</footer>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+// Method A: the paper's 4×5 patch grid, measured at low resolution
+const COLS = 5, ROWS = 4;
+const SW = 80, SH = 60;
+const PW = SW / COLS, PH = SH / ROWS;
+const SEARCH = 3;
+
+// Method B: simulated events and event-region motion
+const EW = 160;          // event sensor width (height follows the video's aspect ratio)
+const CELL = 8;          // motion is estimated per 8×8 block of event pixels
+const ESEARCH = 6;       // block-matching search radius, in event pixels
+const MIN_EVENTS = 4;    // a block needs this many events to count as moving
+
+const video = document.createElement("video");
+video.muted = true; video.playsInline = true; video.loop = true;
+
+const mk = () => document.createElement("canvas");
+const work = mk(), wctx = work.getContext("2d", { willReadFrequently: true });
+const outA = mk(), actxA = outA.getContext("2d");
+const tmp = mk(), tctx = tmp.getContext("2d");
+const outB = mk(), bctxB = outB.getContext("2d");
+const small = mk(); small.width = SW; small.height = SH;
+const sctx = small.getContext("2d", { willReadFrequently: true });
+const evIn = mk(), eictx = evIn.getContext("2d", { willReadFrequently: true });
+const evView = mk(), evctx = evView.getContext("2d");
+const views = [1, 2, 3, 4].map(i => { const c = $("#v" + i); return { c, ctx: c.getContext("2d") }; });
+
+let W = 640, H = 480, EH = 120, ECOLS = 20, EROWS = 15;
+let mirror = false, ready = false, frozen = false, view = "break", dirty = true;
+let stream = null, objectUrl = null, lastVideoTime = -1;
+let poseLive = null, poseA = null, poseB = null, poseState = "idle";
+let lmLive = null, lmA = null, lmB = null, prevGray = null, lastTs = 0;
+const patches = Array.from({ length: COLS * ROWS }, () => ({ e: 0, angle: 0 }));
+let ranked = [];
+// event state
+let refLog = null, prevE = null, evFrame = null, evDisp = null, cellFx = null, cellFy = null, evTotal = 0, evMoving = 0;
+// blur B buffers
+let accR, accG, accB, cnt;
+
+// ---------- sizing ----------
+function setSize(vw, vh) {
+  W = 640; H = Math.round(640 * vh / vw) || 480;
+  for (const c of [work, outA, tmp, outB, ...views.map(v => v.c)]) { c.width = W; c.height = H; }
+  EH = Math.max(CELL, Math.round(EW * H / W));
+  evIn.width = evView.width = EW; evIn.height = evView.height = EH;
+  ECOLS = Math.floor(EW / CELL); EROWS = Math.floor(EH / CELL);
+  prevGray = null; refLog = null; prevE = null;
+  evFrame = new Int8Array(EW * EH); evDisp = new Float32Array(EW * EH);
+  cellFx = new Float32Array(ECOLS * EROWS); cellFy = new Float32Array(ECOLS * EROWS);
+  const n = W * H; accR = new Float32Array(n); accG = new Float32Array(n); accB = new Float32Array(n); cnt = new Float32Array(n);
+}
+const rectOf = i => { const c = i % COLS, r = Math.floor(i / COLS), pw = W / COLS, ph = H / ROWS; return [c * pw, r * ph, pw, ph]; };
+
+// ---------- pose model ----------
+async function loadPose() {
+  if (poseState !== "idle") return;
+  poseState = "loading"; setVerdict("none", "Loading", "Downloading the pose model (about 5 MB)…");
+  try {
+    const vision = await FilesetResolver.forVisionTasks(WASM);
+    const make = delegate => PoseLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1,
+      minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+    });
+    // one model per image stream, because VIDEO mode tracks from the previous frame
+    try { poseLive = await make("GPU"); poseA = await make("GPU"); poseB = await make("GPU"); }
+    catch { poseLive = await make("CPU"); poseA = await make("CPU"); poseB = await make("CPU"); }
+    poseState = "ready"; dirty = true;
+  } catch (err) {
+    console.error(err); poseState = "failed";
+    setVerdict("none", "No model", "The pose model didn’t load. Check your connection and reload. The blur tools in steps 2 to 4 still work.");
+  }
+}
+const nextTs = () => { const t = performance.now(); lastTs = t <= lastTs ? lastTs + 1 : t; return lastTs; };
+function detect(model, source) {
+  if (!model) return null;
+  try { return model.detectForVideo(source, nextTs()).landmarks?.[0] || null; }
+  catch (e) { console.warn(e); return null; }
+}
+
+// ---------- sources ----------
+function stopSource() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  video.pause(); video.removeAttribute("src"); video.srcObject = null; ready = false;
+}
+async function startCamera() {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio: false });
+    stopSource(); stream = s; video.srcObject = s; mirror = true;
+    await video.play(); onSourceReady("Live camera");
+  } catch (err) {
+    showStartError(err && err.name === "NotAllowedError"
+      ? "Camera access was blocked. Allow it in your browser’s address bar, or use a video file instead."
+      : "No camera was found or it’s in use by another app. Try a video file instead.");
+  }
+}
+async function startUrl(url, label, isObjectUrl) {
+  stopSource(); if (isObjectUrl) objectUrl = url; video.src = url; mirror = false;
+  try { await video.play(); onSourceReady(label); }
+  catch { showStartError("That video couldn’t be played. Try an MP4 or WebM file."); }
+}
+function onSourceReady(label) {
+  setSize(video.videoWidth, video.videoHeight);
+  $("#startCard").hidden = true; $("#canvases").hidden = false;
+  $("#srcInfo").textContent = label; $("#switchSrc").hidden = false; $("#startErr").hidden = true;
+  ready = true; lastVideoTime = -1; setFrozen(false); loadPose();
+}
+function showStartError(msg) { const e = $("#startErr"); e.textContent = msg; e.hidden = false; }
+
+// ---------- Method A motion: block matching on the 4×5 grid ----------
+function analyzeMotion() {
+  sctx.drawImage(work, 0, 0, SW, SH);
+  const d = sctx.getImageData(0, 0, SW, SH).data, g = new Float32Array(SW * SH);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+  if (prevGray) {
+    for (let p = 0; p < patches.length; p++) {
+      const x0 = (p % COLS) * PW, y0 = Math.floor(p / COLS) * PH;
+      let diff = 0;
+      for (let y = y0; y < y0 + PH; y++) for (let x = x0; x < x0 + PW; x++) diff += Math.abs(g[y * SW + x] - prevGray[y * SW + x]);
+      const e = diff / (PW * PH * 255);
+      let best = Infinity, bdx = 0, bdy = 0;
+      if (e > 0.01) {
+        for (let dy = -SEARCH; dy <= SEARCH; dy++) for (let dx = -SEARCH; dx <= SEARCH; dx++) {
+          let cost = 0;
+          for (let y = y0; y < y0 + PH; y += 2) for (let x = x0; x < x0 + PW; x += 2) {
+            const sx = Math.min(SW - 1, Math.max(0, x - dx)), sy = Math.min(SH - 1, Math.max(0, y - dy));
+            cost += Math.abs(g[y * SW + x] - prevGray[sy * SW + sx]);
+          }
+          if (cost < best) { best = cost; bdx = dx; bdy = dy; }
+        }
+        if (bdx || bdy) patches[p].angle = Math.atan2(bdy, bdx);
+      }
+      patches[p].e = 0.6 * e + 0.4 * patches[p].e;
+    }
+  }
+  prevGray = g;
+  ranked = patches.map((p, i) => i).sort((a, b) => patches[b].e - patches[a].e);
+}
+
+// ---------- Method B: simulated events + motion where events fired ----------
+// An event fires when a pixel's log brightness moves more than the threshold C away
+// from the level at its last event (the model used by event simulators such as ESIM).
+function analyzeEvents() {
+  eictx.drawImage(work, 0, 0, EW, EH);
+  const d = eictx.getImageData(0, 0, EW, EH).data, n = EW * EH;
+  const g = new Float32Array(n), L = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) { g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2]; L[i] = Math.log(g[i] + 1); }
+  const C = +$("#evThr").value;
+  evTotal = 0;
+  if (!refLog) { refLog = L; prevE = g; evFrame.fill(0); cellFx.fill(0); cellFy.fill(0); evMoving = 0; return; }
+  for (let i = 0; i < n; i++) {
+    const k = Math.trunc((L[i] - refLog[i]) / C);   // number of events (sign = polarity)
+    if (k) { refLog[i] += k * C; evTotal += Math.abs(k); }
+    evFrame[i] = Math.max(-127, Math.min(127, k));
+    evDisp[i] = 0.45 * evDisp[i] + k;
+  }
+  // motion per 8×8 block, only where enough events fired
+  evMoving = 0;
+  for (let cy = 0; cy < EROWS; cy++) for (let cx = 0; cx < ECOLS; cx++) {
+    const ci = cy * ECOLS + cx, x0 = cx * CELL, y0 = cy * CELL;
+    let ev = 0;
+    for (let y = y0; y < y0 + CELL; y++) for (let x = x0; x < x0 + CELL; x++) if (evFrame[y * EW + x]) ev++;
+    if (ev < MIN_EVENTS) { cellFx[ci] = 0; cellFy[ci] = 0; continue; }
+    let best = Infinity, bdx = 0, bdy = 0;
+    for (let dy = -ESEARCH; dy <= ESEARCH; dy++) for (let dx = -ESEARCH; dx <= ESEARCH; dx++) {
+      let cost = (dx * dx + dy * dy) * 1.5;          // slight preference for small motions
+      for (let y = y0; y < y0 + CELL; y++) for (let x = x0; x < x0 + CELL; x++) {
+        const sx = Math.min(EW - 1, Math.max(0, x - dx)), sy = Math.min(EH - 1, Math.max(0, y - dy));
+        cost += Math.abs(g[y * EW + x] - prevE[sy * EW + sx]);
+        if (cost >= best) break;
+      }
+      if (cost < best) { best = cost; bdx = dx; bdy = dy; }
+    }
+    cellFx[ci] = bdx; cellFy[ci] = bdy;
+    if (bdx || bdy) evMoving++;
+  }
+  prevE = g;
+}
+// per-pixel motion (in full-resolution px) by bilinear interpolation between block centres
+function flowAt(x, y, cw, ch, sx, sy) {
+  const gx = (x + 0.5) / cw - 0.5, gy = (y + 0.5) / ch - 0.5;
+  let x0 = Math.floor(gx), y0 = Math.floor(gy); const fx = gx - x0, fy = gy - y0;
+  const cx0 = Math.min(ECOLS - 1, Math.max(0, x0)), cx1 = Math.min(ECOLS - 1, Math.max(0, x0 + 1));
+  const cy0 = Math.min(EROWS - 1, Math.max(0, y0)), cy1 = Math.min(EROWS - 1, Math.max(0, y0 + 1));
+  const a = cy0 * ECOLS, b = cy1 * ECOLS;
+  const u = (cellFx[a + cx0] * (1 - fx) + cellFx[a + cx1] * fx) * (1 - fy) + (cellFx[b + cx0] * (1 - fx) + cellFx[b + cx1] * fx) * fy;
+  const v = (cellFy[a + cx0] * (1 - fx) + cellFy[a + cx1] * fx) * (1 - fy) + (cellFy[b + cx0] * (1 - fx) + cellFy[b + cx1] * fx) * fy;
+  return [u * sx, v * sy];
+}
+// The paper's blur synthesis: forward-warp the sharp frame to 2N+1 moments along the motion,
+// then average, ignoring holes the warp leaves behind.
+function buildBlurB() {
+  const src = wctx.getImageData(0, 0, W, H), s = src.data;
+  const N = +$("#bSteps").value, k = +$("#bStrength").value, T = 2 * N + 1;
+  accR.fill(0); accG.fill(0); accB.fill(0); cnt.fill(0);
+  const sx = W / EW, sy = H / EH, cw = CELL * sx, ch = CELL * sy;
+  // skip the interpolation for pixels far from any moving block (most of the frame)
+  const near = new Uint8Array(ECOLS * EROWS);
+  for (let cy = 0; cy < EROWS; cy++) for (let cx = 0; cx < ECOLS; cx++) {
+    const ci = cy * ECOLS + cx; if (!cellFx[ci] && !cellFy[ci]) continue;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const nx = cx + ox, ny = cy + oy; if (nx >= 0 && ny >= 0 && nx < ECOLS && ny < EROWS) near[ny * ECOLS + nx] = 1;
+    }
+  }
+  for (let y = 0; y < H; y++) {
+    const row = Math.min(EROWS - 1, Math.floor(y / ch)) * ECOLS;
+    for (let x = 0; x < W; x++) {
+    const i = y * W + x, j = i * 4, r = s[j], g = s[j + 1], b = s[j + 2];
+    if (!near[row + Math.min(ECOLS - 1, Math.floor(x / cw))]) { accR[i] += r * T; accG[i] += g * T; accB[i] += b * T; cnt[i] += T; continue; }
+    const [u, v] = flowAt(x, y, cw, ch, sx, sy);
+    if (Math.abs(u) < 0.25 && Math.abs(v) < 0.25) { accR[i] += r * T; accG[i] += g * T; accB[i] += b * T; cnt[i] += T; continue; }
+    for (let t = -N; t <= N; t++) {
+      const a = (t / (2 * N)) * k;
+      const qx = Math.round(x + a * u), qy = Math.round(y + a * v);
+      if (qx < 0 || qy < 0 || qx >= W || qy >= H) continue;
+      const q = qy * W + qx; accR[q] += r; accG[q] += g; accB[q] += b; cnt[q]++;
+    }
+  } }
+  for (let i = 0, j = 0; i < cnt.length; i++, j += 4) {
+    const c = cnt[i]; if (c > 0) { s[j] = accR[i] / c; s[j + 1] = accG[i] / c; s[j + 2] = accB[i] / c; }  // holes keep the original pixel
+  }
+  bctxB.putImageData(src, 0, 0);
+}
+function drawEvents(ctx) {
+  const img = evctx.createImageData(EW, EH), p = img.data;
+  const gd = prevE;
+  for (let i = 0, j = 0; i < EW * EH; i++, j += 4) {
+    const base = gd ? gd[i] * 0.28 : 0, e = evDisp[i];
+    if (e > 0.5) { p[j] = 255; p[j + 1] = 70; p[j + 2] = 70; }
+    else if (e < -0.5) { p[j] = 70; p[j + 1] = 150; p[j + 2] = 255; }
+    else { p[j] = p[j + 1] = p[j + 2] = base; }
+    p[j + 3] = 255;
+  }
+  evctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(evView, 0, 0, W, H); ctx.imageSmoothingEnabled = true;
+  if (!$("#showFlow").checked) return;
+  const sx = W / EW, sy = H / EH;
+  ctx.strokeStyle = "#FFE14D"; ctx.fillStyle = "#FFE14D"; ctx.lineWidth = 2;
+  for (let cy = 0; cy < EROWS; cy++) for (let cx = 0; cx < ECOLS; cx++) {
+    const ci = cy * ECOLS + cx, u = cellFx[ci] * sx, v = cellFy[ci] * sy;
+    if (!u && !v) continue;
+    const x = (cx + 0.5) * CELL * sx, y = (cy + 0.5) * CELL * sy;
+    ctx.beginPath(); ctx.moveTo(x - u / 2, y - v / 2); ctx.lineTo(x + u / 2, y + v / 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + u / 2, y + v / 2, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ---------- tracking readout (live image) ----------
+const LEFT = [11, 13, 15], RIGHT = [12, 14, 16];
+let lEma = 0, rEma = 0, slips = 0, lastSlip = 0, prevWrists = null, lastLevel = "none";
+const vis = (lm, ids) => ids.reduce((s, i) => s + (lm[i]?.visibility ?? 0), 0) / ids.length;
+const armScore = lm => lm ? Math.min(vis(lm, LEFT), vis(lm, RIGHT)) : 0;
+function updateTracking() {
+  const motion = Math.min(1, (patches[ranked[0]]?.e || 0) * 6);
+  $("#mBar").style.width = (motion * 100).toFixed(0) + "%"; $("#mVal").textContent = motion > 0.5 ? "high" : motion > 0.2 ? "some" : "low";
+  if (poseState !== "ready") return;
+  if (!lmLive) {
+    lEma *= 0.8; rEma *= 0.8; paintArms();
+    if (lastLevel !== "none" && lastLevel !== "lost" && motion > 0.3) countSlip();
+    lastLevel = "none"; setVerdict("none", "No one in view", "Step back so your upper body and both arms are visible.");
+    prevWrists = null; return;
+  }
+  const l = vis(lmLive, LEFT), r = vis(lmLive, RIGHT);
+  lEma = 0.5 * l + 0.5 * lEma; rEma = 0.5 * r + 0.5 * rEma; paintArms();
+  const wr = [lmLive[15], lmLive[16]];
+  let jumped = false;
+  if (prevWrists) for (let k = 0; k < 2; k++) if (Math.hypot(wr[k].x - prevWrists[k].x, wr[k].y - prevWrists[k].y) > 0.18) jumped = true;
+  prevWrists = wr.map(p => ({ x: p.x, y: p.y }));
+  const worst = Math.min(lEma, rEma);
+  const level = worst > 0.8 ? "ok" : worst > 0.55 ? "slip" : "lost";
+  if ((level !== "ok" && lastLevel === "ok") || (jumped && motion > 0.25)) countSlip();
+  lastLevel = level;
+  if (level === "ok") setVerdict("ok", "Locked on", motion > 0.4 ? "Holding on through the motion. Try swinging faster." : "Every joint tracked. Now swing an arm as fast as you can.");
+  else if (level === "slip") setVerdict("slip", "Slipping", "The tracker is unsure where your arm is.");
+  else setVerdict("lost", "Lost you", "Your arm smeared too much to track. A pitcher’s arm does this on TV footage.");
+}
+function paintArms() {
+  for (const [v, bar, val] of [[lEma, "#lBar", "#lVal"], [rEma, "#rBar", "#rVal"]]) {
+    $(bar).style.width = (v * 100).toFixed(0) + "%"; $(val).textContent = (v * 100).toFixed(0) + "%";
+  }
+}
+function countSlip() { const now = performance.now(); if (now - lastSlip > 600) { slips++; lastSlip = now; $("#slipCount").textContent = slips; } }
+function setVerdict(cls, word, sub) {
+  const v = $("#verdict"); if (v.textContent !== word) v.textContent = word;
+  v.className = "verdict " + cls; $("#verdictSub").textContent = sub;
+}
+function paintCompare(id, lm) {
+  const has = poseState === "ready";
+  const s = armScore(lm);
+  $("#" + id).textContent = has ? (lm ? (s * 100).toFixed(0) + "%" : "lost") : "-";
+  $("#" + id + "b").style.width = has ? (s * 100).toFixed(0) + "%" : "0%";
+}
+
+// ---------- drawing ----------
+const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[15,19],[16,20]];
+function drawSkeleton(ctx, lm) {
+  if (!lm) return;
+  ctx.lineCap = "round";
+  for (const [a, b] of CONN) {
+    const p = lm[a], q = lm[b]; const v = Math.min(p.visibility ?? 1, q.visibility ?? 1);
+    if (v < 0.2) continue;
+    const low = v < 0.55;
+    ctx.setLineDash(low ? [6, 6] : []);
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(p.x * W, p.y * H); ctx.lineTo(q.x * W, q.y * H); ctx.stroke();
+    ctx.strokeStyle = low ? "#FF4D4F" : "#2C5CFF"; ctx.lineWidth = 4; ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
+    const p = lm[i]; if ((p.visibility ?? 1) < 0.2) continue;
+    ctx.fillStyle = (p.visibility ?? 1) < 0.55 ? "#FF4D4F" : "#2C5CFF";
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+}
+function drawHeat(ctx, selected) {
+  const show = $("#showHeat").checked;
+  for (let i = 0; i < patches.length; i++) {
+    const [x, y, w, h] = rectOf(i);
+    if (show) { ctx.fillStyle = `rgba(255,176,32,${Math.min(0.55, patches[i].e * 4).toFixed(3)})`; ctx.fillRect(x, y, w, h); }
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  }
+  selected.forEach((i, rank) => {
+    const [x, y, w, h] = rectOf(i);
+    ctx.strokeStyle = "#FFB020"; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    ctx.fillStyle = "#FFB020"; ctx.fillRect(x + 6, y + 6, 30, 22);
+    ctx.fillStyle = "#16202C"; ctx.font = "700 14px Archivo, system-ui, sans-serif"; ctx.fillText("#" + (rank + 1), x + 11, y + 22);
+    if ($("#dirMode").value === "motion") {
+      const a = patches[i].angle, cx = x + w / 2, cy = y + h / 2, L = Math.min(w, h) * 0.3;
+      ctx.strokeStyle = "#FFB020"; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(cx - L * Math.cos(a), cy - L * Math.sin(a)); ctx.lineTo(cx + L * Math.cos(a), cy + L * Math.sin(a)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + L * Math.cos(a), cy + L * Math.sin(a), 4, 0, Math.PI * 2); ctx.fillStyle = "#FFB020"; ctx.fill();
+    }
+  });
+}
+// Method A's directional motion blur: equal-weight average of shifted copies along the angle, clipped to the patch.
+function blurPatch(ctx, src, [x, y, w, h], angle, len) {
+  const steps = Math.max(3, Math.min(32, Math.round(len / 1.5)));
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  for (let s = 0; s < steps; s++) {
+    const t = (s / (steps - 1) - 0.5) * len;
+    ctx.globalAlpha = 1 / (s + 1);
+    ctx.drawImage(src, t * dx, t * dy);
+  }
+  ctx.restore();
+}
+function buildBlurA(selected) {
+  actxA.drawImage(work, 0, 0);
+  const passes = +$("#nPass").value, len = +$("#len").value;
+  const fixed = $("#dirMode").value === "fixed", fixedA = (+$("#angle").value) * Math.PI / 180;
+  for (let k = 0; k < passes; k++) {
+    tctx.drawImage(outA, 0, 0);
+    for (const i of selected) blurPatch(actxA, tmp, rectOf(i), fixed ? fixedA : patches[i].angle, len);
+  }
+}
+
+// ---------- main loop ----------
+let frames = 0, fpsT = performance.now();
+function capture() {
+  wctx.save();
+  if (mirror) { wctx.translate(W, 0); wctx.scale(-1, 1); }
+  wctx.drawImage(video, 0, 0, W, H); wctx.restore();
+  analyzeMotion();
+  analyzeEvents();
+  lmLive = detect(poseLive, work);
+  updateTracking();
+  dirty = true;
+}
+// Heavy work (blur synthesis, pose on blurred images) only reruns when the frame or a setting changes.
+function render() {
+  const [V1, V2, V3, V4] = views;
+  const selected = ranked.slice(0, +$("#nPatch").value);
+  if (view === "break") {
+    V1.ctx.drawImage(work, 0, 0); drawSkeleton(V1.ctx, lmLive);
+  } else if (view === "flow") {
+    V1.ctx.drawImage(work, 0, 0); drawHeat(V1.ctx, selected);
+    buildBlurA(selected); V2.ctx.drawImage(outA, 0, 0);
+    if ($("#poseOnA").checked) { lmA = detect(poseA, outA); drawSkeleton(V2.ctx, lmA); }
+  } else if (view === "event") {
+    drawEvents(V1.ctx);
+    buildBlurB(); V2.ctx.drawImage(outB, 0, 0);
+    if ($("#poseOnB").checked) { lmB = detect(poseB, outB); drawSkeleton(V2.ctx, lmB); }
+    $("#evCount").textContent = evTotal.toLocaleString(); $("#evCells").textContent = `${evMoving} of ${ECOLS * EROWS}`;
+  } else {
+    V1.ctx.drawImage(work, 0, 0); drawSkeleton(V1.ctx, lmLive);
+    drawEvents(V2.ctx);
+    buildBlurA(selected); V3.ctx.drawImage(outA, 0, 0);
+    buildBlurB(); V4.ctx.drawImage(outB, 0, 0);
+    lmA = detect(poseA, outA); drawSkeleton(V3.ctx, lmA);
+    lmB = detect(poseB, outB); drawSkeleton(V4.ctx, lmB);
+    paintCompare("cO", lmLive); paintCompare("cA", lmA); paintCompare("cB", lmB);
+  }
+}
+function loop() {
+  requestAnimationFrame(loop);
+  if (!ready) return;
+  if (!frozen && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime; capture(); frames++;
+  }
+  if (dirty) { dirty = false; render(); }
+  const now = performance.now();
+  if (now - fpsT > 1000) { $("#fps").textContent = frozen ? "" : `${frames} fps`; frames = 0; fpsT = now; }
+}
+requestAnimationFrame(loop);
+
+// ---------- UI wiring ----------
+const LAYOUT = {
+  break:   { figs: [1], caps: ["What the robot sees, with its pose estimate in blue"] },
+  flow:    { figs: [1, 2], tag: "A", caps: ["Motion per patch: brighter means more movement", "<b>Fix A</b> training image: only the top patches are blurred"] },
+  event:   { figs: [1, 2], tag: "B", caps: ["Simulated event camera: red got brighter, blue got darker, yellow arrows show motion", "<b>Fix B</b> training image: every moving region is smeared along its own motion"] },
+  compare: { figs: [1, 2, 3, 4], caps: ["Original frame", "Simulated events", "<b>Fix A</b> training image", "<b>Fix B</b> training image"] }
+};
+function setView(v) {
+  view = v; dirty = true;
+  $$(".steps button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  $$("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== v);
+  const L = LAYOUT[v];
+  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i); });
+  L.caps.forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
+  const tag = $("#tag2"); tag.hidden = !L.tag; if (L.tag) { tag.textContent = L.tag; tag.className = "tag " + L.tag.toLowerCase(); }
+  $("#canvases").classList.toggle("two", L.figs.length > 1);
+}
+function setFrozen(f) {
+  frozen = f; $("#frozenBadge").hidden = !f; dirty = true;
+  $$(".freeze").forEach(b => { b.setAttribute("aria-pressed", String(f)); b.textContent = f ? "Resume (space)" : "Freeze frame (space)"; });
+  if (f) video.pause(); else if (ready) video.play().catch(() => {});
+}
+$$(".steps button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+$("#camBtn").addEventListener("click", startCamera);
+$("#fileIn").addEventListener("change", e => { const f = e.target.files[0]; if (f) startUrl(URL.createObjectURL(f), "Video: " + f.name, true); e.target.value = ""; });
+$("#fileLabel").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } });
+$("#sampleBtn").addEventListener("click", () => startUrl("sample.mp4", "Sample clip", false));
+$("#switchSrc").addEventListener("click", () => { stopSource(); $("#canvases").hidden = true; $("#startCard").hidden = false; $("#switchSrc").hidden = true; $("#srcInfo").textContent = "No source yet"; });
+$$(".freeze").forEach(b => b.addEventListener("click", () => setFrozen(!frozen)));
+$("#resetBtn").addEventListener("click", () => { slips = 0; $("#slipCount").textContent = "0"; });
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && ready && !["INPUT", "SELECT", "BUTTON", "LABEL"].includes(document.activeElement.tagName)) { e.preventDefault(); setFrozen(!frozen); }
+});
+$("aside").addEventListener("input", () => { dirty = true; });
+$("aside").addEventListener("change", () => { dirty = true; });
+
+// The paper's Table 2: loss by number of stacked blur filters
+const TABLE2 = [1.15, 0.68, 0.55, 1.43, 2.28, 3.44];
+function drawAblation(sel) {
+  const svg = $("#ablation"), max = 3.6, bw = 36, gap = 14, x0 = 22, base = 96, hMax = 80;
+  let s = `<line x1="${x0 - 6}" y1="${base}" x2="316" y2="${base}" stroke="currentColor" stroke-opacity=".25"/>`;
+  TABLE2.forEach((v, i) => {
+    const h = v / max * hMax, x = x0 + i * (bw + gap), active = i === sel;
+    const fill = i >= 3 ? "var(--lost)" : i === 2 ? "var(--ok)" : "var(--muted)";
+    s += `<rect x="${x}" y="${base - h}" width="${bw}" height="${h}" rx="3" fill="${fill}" opacity="${active ? 1 : 0.35}"/>`;
+    s += `<text x="${x + bw / 2}" y="${base - h - 4}" text-anchor="middle">${v.toFixed(2)}</text>`;
+    s += `<text x="${x + bw / 2}" y="${base + 14}" text-anchor="middle">${i}</text>`;
+  });
+  svg.innerHTML = s;
+}
+
+const bindOut = (id, fmt, after) => { const i = $("#" + id), o = $("#" + id + "Out"); const f = () => { o.textContent = fmt(i.value); after && after(+i.value); }; i.addEventListener("input", f); f(); };
+bindOut("nPatch", v => v);
+bindOut("nPass", v => v, v => { $("#tooMuch").hidden = v < 3; drawAblation(v); });
+bindOut("len", v => v + " px"); bindOut("angle", v => v + "°");
+bindOut("evThr", v => (+v).toFixed(2));
+bindOut("bSteps", v => 2 * v + 1);
+bindOut("bStrength", v => (+v).toFixed(1) + "×");
+$("#dirMode").addEventListener("change", e => { $("#angleCtl").hidden = e.target.value !== "fixed"; });
+const setRange = (id, v) => { const i = $("#" + id); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); };
+$("#paperBtn").addEventListener("click", () => { setRange("nPatch", 3); setRange("nPass", 2); });
+$("#paperBtnB").addEventListener("click", () => { setRange("bSteps", 5); setRange("bStrength", 1); });
+
+// Show "Try the sample clip" only if a sample.mp4 sits next to this page
+fetch("sample.mp4", { method: "HEAD" }).then(r => { if (r.ok) $("#sampleBtn").hidden = false; }).catch(() => {});
+setView("break");
+</script>
+</body>
+</html>
