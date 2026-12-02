@@ -95,3 +95,23 @@ The class asks how we used AI on this project, so this file records every AI-ass
   - `demo/index.html`: kept the branch's header tools and added the robotics link above them. It moved the link's inline style into a `.brand .more` class that uses `--signal-text`, the AA-safe blue required by the project rules.
 - **What we decided and why:** Approved the proposed resolutions, so main's robotics page and AI log come into the restructured demo without losing either side's work.
 - **Files changed:** `CLAUDE.md`, `README.md`, `demo/index.html`, `demo/css/style.css`, `AI_LOG.md` (plus `AGENTS.md` and `demo/robotics.html` brought in from main)
+
+### 2026-12-02: Robotics page added to the step bar
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Robotics page (entry point in the `demo/index.html` header)
+- **What we asked the AI:** Now that teammates' parts are on main, add the robotics example page to the main website.
+- **What the AI suggested or did:** It found the page was already linked by a small text link in the header, and asked where it should appear. The options were a 5th step in the step bar, a card at the end of Compare, keeping the header link, or embedding the simulator as a real tab. After the choice, it added "5 · Real robots →" after "4 Compare". It is a link placed next to the tablist rather than inside it, so screen readers don't announce it as a broken tab. A dashed border and an arrow show that it opens another page. It checked the link in the browser pane at narrow and wide widths. It could not run `tools/a11y-audit.mjs` because Node isn't installed on this machine. The colours are the existing `--ink`, `--surface` and `--muted` tokens.
+- **What we decided and why:** Chose the 5th step in the step bar, so the robotics page reads as the last step of the demo. The existing header text link stays as it is.
+- **Files changed:** `demo/index.html`, `demo/css/style.css`, `AI_LOG.md`
+
+### 2026-12-02: Step 5 restyled as a link to another page
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Robotics page (entry point in the `demo/index.html` step bar)
+- **What we asked the AI:** Make the 5th step look different from the tabs, with a more pronounced arrow, so it's obvious that it takes you to a separate page.
+- **What the AI suggested or did:**
+  - Before the restyle, "Play the pitch" seemed broken. The AI found the page had been opened from the file, which blocks the page's JavaScript modules, and showed that it works over localhost. No Python or Node is installed, so it served `demo/` with a small PowerShell script kept outside the repo.
+  - Restyle: step 5 now has a blue outline and blue text with a filled number, a visible "New page" label, and a filled circle badge with Bootstrap's `box-arrow-right` (exit) icon, added to the icon sprite as `i-leave`. On hover the pill fills blue and the badge nudges right. The nudge is turned off under reduced motion.
+  - The label first used the class `.note`, which clashed with an existing `.note` rule, so it was renamed `.leave`.
+  - It checked light and dark mode in the browser pane. Contrast is at least 5.2:1 for the text in both states and both colour schemes. `tools/a11y-audit.mjs` still couldn't run because Node isn't installed.
+- **What we decided and why:** Wanted step 5 to clearly read as leaving the demo rather than another tab.
+- **Files changed:** `demo/index.html`, `demo/css/style.css`, `AI_LOG.md`

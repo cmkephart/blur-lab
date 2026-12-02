@@ -66,6 +66,24 @@ button, input, select { font: inherit; color: inherit; }
 .steps button span { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); font-weight: 700; }
 .steps button[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
 .steps button[aria-selected="true"] span { background: var(--surface); color: var(--ink); }
+/* Step 5 sits outside the tablist because it opens robotics.html rather than switching a tab.
+   The blue outline, the "New page" label and the exit-arrow badge show that it leaves this page. */
+.steps-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.step-link {
+  border: 2px solid var(--signal-text); background: var(--surface); border-radius: 999px; color: var(--signal-text);
+  padding: 5px 5px 5px 7px; font-weight: 700; display: flex; align-items: center; gap: 10px; text-decoration: none;
+}
+.step-link .n, .step-link .go { display: inline-grid; place-items: center; border-radius: 50%; background: var(--signal-text); color: var(--surface); }
+.step-link .n { width: 28px; height: 28px; }
+.step-link .go { width: 32px; height: 32px; }
+.step-link .go .icon { width: 18px; height: 18px; }
+.step-link .leave { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-left: -2px; }
+.step-link:hover { background: var(--signal-text); color: var(--surface); }
+.step-link:hover .leave { color: var(--surface); }
+.step-link:hover .n, .step-link:hover .go { background: var(--surface); color: var(--signal-text); }
+.step-link .go { transition: transform .15s; }
+.step-link:hover .go { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .step-link .go { transition: none; } .step-link:hover .go { transform: none; } }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 0 clamp(16px, 4vw, 48px) 24px; align-items: start; }
 @media (max-width: 920px) { main { grid-template-columns: 1fr; } }

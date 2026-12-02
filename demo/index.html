@@ -22,6 +22,7 @@
   <symbol id="i-swap" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M1 11.5a.5.5 0 0 0 .5.5h11.793l-3.147 3.146a.5.5 0 0 0 .708.708l4-4a.5.5 0 0 0 0-.708l-4-4a.5.5 0 0 0-.708.708L13.293 11H1.5a.5.5 0 0 0-.5.5m14-7a.5.5 0 0 1-.5.5H2.707l3.147 3.146a.5.5 0 1 1-.708.708l-4-4a.5.5 0 0 1 0-.708l4-4a.5.5 0 1 1 .708.708L2.707 4H14.5a.5.5 0 0 1 .5.5"/></symbol><!-- bi-arrow-left-right -->
   <symbol id="i-back" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/></symbol><!-- bi-chevron-left -->
   <symbol id="i-next" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/></symbol><!-- bi-chevron-right -->
+  <symbol id="i-leave" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M10 12.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v2a.5.5 0 0 0 1 0v-2A1.5 1.5 0 0 0 9.5 2h-8A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h8a1.5 1.5 0 0 0 1.5-1.5v-2a.5.5 0 0 0-1 0z"/><path fill="currentColor" fill-rule="evenodd" d="M15.854 8.354a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708.708L14.293 7.5H5.5a.5.5 0 0 0 0 1h8.793l-2.147 2.146a.5.5 0 0 0 .708.708z"/></symbol><!-- bi-box-arrow-right -->
   <symbol id="i-sound" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" d="M11.536 14.01A8.47 8.47 0 0 0 14.026 8a8.47 8.47 0 0 0-2.49-6.01l-.708.707A7.48 7.48 0 0 1 13.025 8c0 2.071-.84 3.946-2.197 5.303z"/><path fill="currentColor" d="M10.121 12.596A6.48 6.48 0 0 0 12.025 8a6.48 6.48 0 0 0-1.904-4.596l-.707.707A5.48 5.48 0 0 1 11.025 8a5.48 5.48 0 0 1-1.61 3.89z"/><path fill="currentColor" d="M8.707 11.182A4.5 4.5 0 0 0 10.025 8a4.5 4.5 0 0 0-1.318-3.182L8 5.525A3.5 3.5 0 0 1 9.025 8 3.5 3.5 0 0 1 8 10.475zM6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06"/></symbol><!-- bi-volume-up-fill -->
   <symbol id="i-mute" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" d="M6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06m7.137 2.096a.5.5 0 0 1 0 .708L12.207 8l1.647 1.646a.5.5 0 0 1-.708.708L11.5 8.707l-1.646 1.647a.5.5 0 0 1-.708-.708L10.793 8 9.146 6.354a.5.5 0 1 1 .708-.708L11.5 7.293l1.646-1.647a.5.5 0 0 1 .708 0"/></symbol><!-- bi-volume-mute-fill -->
 </svg>
@@ -98,12 +99,15 @@
     </div>
     <p class="shutter-hint" id="shutterHint" hidden></p>
   </div>
+  <div class="steps-row">
   <nav class="steps" role="tablist" aria-label="Demo steps">
     <button role="tab" data-view="break" aria-selected="true"><span>1</span>Break the tracker</button>
     <button role="tab" data-view="flow" aria-selected="false"><span>2</span>Fix A: flow patches</button>
     <button role="tab" data-view="event" aria-selected="false"><span>3</span>Fix B: event camera</button>
     <button role="tab" data-view="compare" aria-selected="false"><span>4</span>Compare</button>
   </nav>
+  <a class="step-link" href="robotics.html"><span class="n">5</span>Real robots<span class="leave">New page</span><span class="go"><svg class="icon" aria-hidden="true"><use href="#i-leave"/></svg></span></a>
+  </div>
 </header>
 
 <main>
