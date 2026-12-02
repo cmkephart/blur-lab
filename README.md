@@ -117,8 +117,12 @@ The section follows the paper's Section 3.1 (Eq. 2–3, Table 3), and is honest 
 
 ```
 README.md              this file
+AI_LOG.md              shared log of how the team used AI (required by the class)
+AGENTS.md              instructions for AI agents, including logging to AI_LOG.md
+CLAUDE.md              loads AGENTS.md, plus coding guidelines and Blur Lab project rules
 demo/
   index.html           markup only, plus <link> and <script type="module">
+  robotics.html        "Motion blur in real robots": an interactive simulator of five robotics cases
   css/
     style.css          all the styles
   js/

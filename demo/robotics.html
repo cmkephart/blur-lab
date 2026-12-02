@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blur Lab: robots in the real world</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
+<style>
+/* Placeholder styling. The team is redesigning the UI, so everything visual lives in these tokens. */
+:root {
+  color-scheme: light;
+  --bg: #E9EDF1; --surface: #FFFFFF; --ink: #16202C; --muted: #5A6675; --line: #C9D1DA;
+  --signal: #2C5CFF; --ok: #1E8A55; --slip: #B87800; --lost: #D93A3F;
+  --a: #B87800; --b: #8A3FD1; --stage: #0F151C;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0F151C; --surface: #17202A; --ink: #E7ECF2; --muted: #9AA6B4; --line: #2A3644;
+    --signal: #7C9CFF; --ok: #4CC487; --slip: #FFB52E; --lost: #FF6B6F;
+    --a: #FFB52E; --b: #C08CFF; --stage: #070B10;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.5 "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+a { color: var(--signal); }
+.wrap { padding: 0 clamp(16px, 4vw, 48px); }
+
+header { padding-top: 28px; padding-bottom: 16px; }
+.back { font-weight: 600; font-size: 0.9375rem; text-decoration: none; }
+header h1 { margin: 8px 0 4px; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; font-weight: 800; font-stretch: 75%; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+
+.cases { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 16px; }
+.cases button { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 8px 16px 8px 8px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.cases button span { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); font-weight: 700; }
+.cases button[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.cases button[aria-selected="true"] span { background: var(--surface); color: var(--ink); }
+
+.sim { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+@media (max-width: 920px) { .sim { grid-template-columns: 1fr; } }
+.stage { background: var(--stage); border-radius: 14px; padding: 12px; }
+.stage .frame { position: relative; }
+.stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+.chips { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+.chip { background: rgba(0,0,0,.72); color: #fff; padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; }
+.stage .cap { color: #AEB9C6; font-size: 0.875rem; padding: 10px 2px 0; margin: 0; }
+.stage .cap b { color: #fff; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.panel h2 { margin: 0 0 4px; font-size: 1.25rem; }
+.panel .lede { margin: 0 0 14px; color: var(--muted); font-size: 0.9375rem; }
+.ctl { margin: 14px 0; }
+.ctl label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.9375rem; }
+.ctl output { color: var(--muted); }
+.ctl input[type=range] { width: 100%; accent-color: var(--signal); margin-top: 6px; }
+.hint { font-size: 0.8125rem; color: var(--muted); margin: 2px 0 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 6px; }
+.seg button { border: none; background: var(--surface); padding: 8px 6px; cursor: pointer; font-weight: 600; font-size: 0.875rem; }
+.seg button + button { border-left: 1.5px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.verdict { font-size: 2.5rem; line-height: 1; font-weight: 800; font-stretch: 75%; margin: 18px 0 6px; }
+.verdict.ok { color: var(--ok); } .verdict.slip { color: var(--slip); } .verdict.lost { color: var(--lost); } .verdict.event { color: var(--signal); }
+.meter { height: 8px; background: var(--bg); border-radius: 999px; position: relative; margin: 8px 0 4px; }
+.meter .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ok); }
+.meter .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
+.stat { font-size: 0.875rem; color: var(--muted); margin: 6px 0; }
+.stat b { color: var(--ink); }
+.robot { border-left: 4px solid var(--signal); padding: 8px 12px; background: var(--bg); border-radius: 0 8px 8px 0; font-size: 0.9375rem; margin: 12px 0 0; }
+.robot b { display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.btn { border: 1.5px solid var(--ink); background: transparent; border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; margin-top: 14px; }
+
+.info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+@media (max-width: 920px) { .info { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+.card h3 { margin: 0 0 8px; font-size: 1rem; }
+.card p { margin: 0 0 10px; color: var(--muted); font-size: 0.9375rem; }
+.card p:last-child { margin-bottom: 0; }
+.card .fix { border-left: 4px solid var(--line); padding-left: 10px; }
+.card .fix.a { border-color: var(--a); } .card .fix.b { border-color: var(--b); }
+.card .fix strong { color: var(--ink); }
+
+section.glance { margin: 32px 0 20px; }
+section.glance h2 { font-size: 1.375rem; margin: 0 0 4px; }
+section.glance > p { color: var(--muted); margin: 0 0 12px; max-width: 80ch; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 720px; }
+th, td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: none; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+td.num { font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: 0.8125rem; color: #111; }
+.pill.ok { background: #7FD8A8; } .pill.slip { background: #FFCF70; } .pill.lost { background: #FF9A9D; }
+tbody tr { cursor: pointer; } tbody tr:hover { background: var(--bg); }
+
+footer { padding-bottom: 32px; color: var(--muted); font-size: 0.875rem; max-width: 110ch; }
+footer p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <a class="back" href="index.html">← Back to the Blur Lab demo</a>
+  <h1>Motion blur in real robots</h1>
+  <p>Blur doesn't only break webcam demos. Anywhere a robot watches something fast, or moves its own camera fast, the same failure shows up. Pick a case, then change the speed and exposure and see when the robot loses track.</p>
+  <nav class="cases" role="tablist" aria-label="Robotics cases" id="caseTabs"></nav>
+</header>
+
+<main class="wrap">
+  <div class="sim">
+    <section class="stage" aria-label="Simulated camera view">
+      <div class="frame">
+        <canvas id="view" width="1280" height="720"></canvas>
+        <div class="chips"><span class="chip" id="chipView">Frame camera</span><span class="chip" id="chipExp"></span><span class="chip">Shown at 1/8 speed</span><span class="chip" id="chipPause" hidden>Paused</span></div>
+      </div>
+      <p class="cap" id="cap"></p>
+    </section>
+
+    <aside class="panel">
+      <h2 id="title"></h2>
+      <p class="lede" id="tagline"></p>
+      <div class="ctl"><label for="speed"><span id="speedLabel">Speed</span> <output id="speedOut"></output></label><input type="range" id="speed"></div>
+      <div class="ctl"><label for="exp">Camera exposure <output id="expOut"></output></label><input type="range" id="exp" min="0" max="5" step="1">
+        <p class="hint">Longer exposures gather more light. Indoor and webcam footage often runs at 1/30 to 1/60 s.</p></div>
+      <div class="ctl"><label>Sensor</label><div class="seg" id="viewSeg"><button data-v="frame" aria-pressed="true">Frame camera</button><button data-v="event" aria-pressed="false">Event camera</button></div></div>
+      <div class="ctl"><label>Tracking model</label><div class="seg" id="modelSeg"><button data-m="plain" aria-pressed="true">Off-the-shelf</button><button data-m="trained" aria-pressed="false">Trained on synthetic blur</button></div>
+        <p class="hint">"Trained" is how Fix A and Fix B help. Here it's modeled as tolerating twice as much blur. That's an illustration, not a measured number.</p></div>
+
+      <div class="verdict" id="verdict" aria-live="polite">Tracking</div>
+      <div class="meter" aria-hidden="true"><div class="fill" id="meterFill"></div><div class="tick" id="tick1"></div><div class="tick" id="tick2"></div></div>
+      <p class="stat">Blur right now: <b id="blurNow">-</b> · peak <b id="blurPeak">-</b></p>
+      <p class="robot" id="robotBox"><b>What the robot does</b><span id="robotSays"></span></p>
+      <button class="btn" id="pauseBtn">Pause (space)</button>
+    </aside>
+  </div>
+
+  <div class="info">
+    <div class="card"><h3>Why blur bites here</h3><p id="why"></p></div>
+    <div class="card"><h3>Which fix fits</h3><p class="fix a" id="fixA"></p><p class="fix b" id="fixB"></p></div>
+    <div class="card"><h3>Real-world example</h3><p id="real"></p></div>
+  </div>
+
+  <section class="glance">
+    <h2>All five at a glance</h2>
+    <p>Blur at each case's default speed and exposure, at the fastest point of the motion. Click a row to open that case.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Case</th><th>What must be tracked</th><th>Speed</th><th>Exposure</th><th>Peak blur</th><th>Off-the-shelf</th><th>Trained on blur</th><th>Best-fitting fix</th></tr></thead>
+      <tbody id="glance"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p><b>How the simulation works.</b> Each frame averages many copies of the scene across the exposure, which is how a real camera's motion blur forms. Blur in pixels = speed × exposure × focal length ÷ distance, for a 640-pixel-wide camera with a focal length of 450 px (about a 70° field of view). The event view fires a pixel when its log brightness changes by more than 0.15 within 2 ms (red brighter, blue darker), at 320×180, close to the resolution of research event cameras.</p>
+  <p><b>What's illustrative.</b> The verdict says "Slipping" when the blur reaches 0.8× the size of the tracked thing and "Lost" at 1.6×, and the trained model is modeled as doubling both. These cutoffs are chosen to show the idea and are not measured. The "Which fix fits" notes for the drone and legged-robot cases are our team's reading of the papers. Neither paper tests those settings.</p>
+  <p><b>Papers.</b> Fix A: Bright, Chen and Zelek, <a href="https://arxiv.org/abs/2309.01010">MMSports ’23</a>. Fix B: Kim, Cho and Yoon, <a href="https://arxiv.org/abs/2507.22438">arXiv 2025</a>.</p>
+</footer>
+
+<script>
+// ---------- constants ----------
+const W = 640, H = 360, SCALE = 2;    // logical scene size; canvases render at 2×
+const F = 450;                        // focal length in px for a 640-px-wide camera
+const SLOW = 1 / 8;                   // playback speed
+const EVW = 1 / 500;                  // event window (s)
+const EV_THR = 0.15;                  // event contrast threshold (log units)
+const LIMITS = [0.8, 1.6];            // blur ÷ feature size at which tracking slips / is lost (illustrative)
+const EXPOSURES = [30, 60, 120, 250, 500, 1000];
+const DEG = Math.PI / 180;
+const COL = { blue: "#7C9CFF", amber: "#FFB52E", red: "#FF6B6F", skin: "#E8B894", shirt: "#3D7BE0", pants: "#33405A", robot: "#C9D1DA", joint: "#FF9A3C" };
+
+// ---------- arm kinematics (shared by the three "human" cases) ----------
+const L1 = 0.3, L2 = 0.3;  // upper arm, forearm (m)
+const dir = a => [Math.sin(a), Math.cos(a)];          // 0 = straight down, π/2 = right, π = up
+function armAng(p) { return [0.6 + 1.25 * Math.sin(p), 0.25 + 0.55 * Math.sin(p + 0.6)]; }
+function armAt(S, ppm, p) {
+  const [a, b] = armAng(p), d1 = dir(a), d2 = dir(a + b);
+  const E = [S[0] + L1 * ppm * d1[0], S[1] + L1 * ppm * d1[1]];
+  return { S, E, W: [E[0] + L2 * ppm * d2[0], E[1] + L2 * ppm * d2[1]], fore: d2 };
+}
+function armRate(p) {   // |d wrist / d phase| in metres
+  const h = 1e-3, A = armAt([0, 0], 1, p - h).W, B = armAt([0, 0], 1, p + h).W;
+  return Math.hypot(B[0] - A[0], B[1] - A[1]) / (2 * h);
+}
+let ARM_K = 0;
+for (let i = 0; i < 720; i++) ARM_K = Math.max(ARM_K, armRate(i / 720 * 2 * Math.PI));
+
+function bodyAt(hip, ppm) {
+  const neck = [hip[0], hip[1] - 0.5 * ppm];
+  return { hip, neck, head: [neck[0], neck[1] - 0.15 * ppm], sL: [neck[0] - 0.18 * ppm, neck[1] + 0.03 * ppm], sR: [neck[0] + 0.18 * ppm, neck[1] + 0.03 * ppm] };
+}
+function seg(g, pts, w, color) {
+  g.strokeStyle = color; g.lineWidth = w; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke();
+}
+function disc(g, p, r, color) { g.fillStyle = color; g.beginPath(); g.arc(p[0], p[1], r, 0, 2 * Math.PI); g.fill(); }
+
+function drawPerson(g, hip, ppm, phase, opt = {}) {
+  const b = bodyAt(hip, ppm), arm = armAt(b.sR, ppm, phase), m = ppm;
+  seg(g, [[hip[0] - 0.09 * m, hip[1]], [hip[0] - 0.14 * m, hip[1] + 0.85 * m]], 0.13 * m, COL.pants);
+  seg(g, [[hip[0] + 0.09 * m, hip[1]], [hip[0] + 0.14 * m, hip[1] + 0.85 * m]], 0.13 * m, COL.pants);
+  seg(g, [[b.neck[0], b.neck[1] + 0.06 * m], [hip[0], hip[1] - 0.02 * m]], 0.32 * m, opt.shirt || COL.shirt);
+  seg(g, [b.sL, [b.sL[0] - 0.05 * m, b.sL[1] + 0.28 * m], [b.sL[0] - 0.06 * m, b.sL[1] + 0.55 * m]], 0.09 * m, COL.skin);
+  seg(g, [b.sL, [b.sL[0] - 0.04 * m, b.sL[1] + 0.16 * m]], 0.11 * m, opt.shirt || COL.shirt);
+  disc(g, b.head, 0.1 * m, COL.skin);
+  seg(g, [arm.E, arm.W], 0.09 * m, COL.skin);
+  seg(g, [arm.S, arm.E], 0.11 * m, opt.shirt || COL.shirt);
+  if (opt.racket) {
+    const c = [arm.W[0] + arm.fore[0] * 0.16 * m, arm.W[1] + arm.fore[1] * 0.16 * m];
+    seg(g, [arm.W, c], 0.025 * m, "#5B3A22"); disc(g, c, 0.08 * m, "#D33A3A");
+  }
+}
+
+// tracker estimate for an arm: centre of the exposure, plus jitter when slipping
+function armEstimate(c, st, tMid, verdict, wall) {
+  const b = bodyAt(c.hip, c.ppm), a = armAt(b.sR, c.ppm, st.omega * tMid);
+  if (verdict !== "slip") return a;
+  const j = st.ratio * st.feat * 0.6, n = k => Math.sin(wall * 19 + k * 2.3) * Math.cos(wall * 7.1 + k);
+  return { S: a.S, E: [a.E[0] + j * 0.5 * n(1), a.E[1] + j * 0.5 * n(2)], W: [a.W[0] + j * n(3), a.W[1] + j * n(4)] };
+}
+function drawArmTrack(g, est, verdict) {
+  if (verdict === "lost") {
+    disc(g, est.S, 5, COL.red);
+    g.fillStyle = COL.red; g.font = "700 15px Archivo, sans-serif"; g.fillText("arm lost", est.S[0] + 10, est.S[1] - 10);
+    return;
+  }
+  const color = verdict === "ok" ? COL.blue : COL.amber;
+  g.setLineDash(verdict === "ok" ? [] : [8, 6]);
+  seg(g, [est.S, est.E, est.W], 3, color); g.setLineDash([]);
+  for (const p of [est.S, est.E, est.W]) disc(g, p, 5, color);
+}
+const vColor = v => v === "ok" ? COL.blue : v === "slip" ? COL.amber : COL.red;
+
+// ---------- the five cases ----------
+const MARKERS = [[70, 70], [190, 115], [300, 55], [420, 125], [545, 75], [115, 185], [485, 190]];
+function markerFeatures() {
+  const out = [];
+  for (const [x, y] of MARKERS) { const h = 15; out.push([x - h, y - h], [x, y - h], [x, y], [x + h, y + h]); }
+  return out;
+}
+const FEATURES = markerFeatures();
+
+const CASES = [
+  {
+    id: "cobot", chip: "Robot coworkers", title: "Robot coworkers (cobots)",
+    tagline: "A safety camera watches a worker's arm in a shared robot cell.",
+    kind: "arm", Z: 1.5, featM: 0.09, featName: "forearm", hip: [190, 345],
+    speed: { label: "Hand speed", unit: "m/s", min: 0.5, max: 10, step: 0.5, def: 5 }, expDef: 0,
+    cap: "<b>Camera view of a shared work cell.</b> The worker reaches toward the robot. The ring is the robot's safety zone.",
+    scene(g, t, st) {
+      g.fillStyle = "#28313C"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#1B2129"; g.fillRect(0, 300, W, 60);
+      g.fillStyle = "#3A4553"; g.fillRect(380, 280, 260, 22);
+      g.fillStyle = "#FFCC33"; for (let x = 0; x < W; x += 40) g.fillRect(x, 330, 20, 6);
+      drawPerson(g, this.hip, this.ppm, st.omega * t);
+    },
+    overlay(g, st, tMid, verdict, wall, dt) {
+      this.rp = (this.rp || 0) + dt * (verdict === "ok" ? 0.9 : verdict === "slip" ? 0.3 : 0);
+      const base = [585, 300], a1 = -2.55 + 0.25 * Math.sin(this.rp), a2 = a1 - 1.2 + 0.35 * Math.sin(this.rp * 1.3);
+      const j1 = [base[0] + 110 * dir(a1)[0], base[1] + 110 * dir(a1)[1]], j2 = [j1[0] + 95 * dir(a2)[0], j1[1] + 95 * dir(a2)[1]];
+      g.setLineDash([10, 8]); g.strokeStyle = vColor(verdict); g.lineWidth = 3;
+      g.beginPath(); g.arc(base[0], base[1], verdict === "ok" ? 230 : 290, Math.PI, 1.5 * Math.PI); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#56606D"; g.fillRect(base[0] - 30, base[1], 60, 30);
+      seg(g, [base, j1, j2], 26, COL.robot); disc(g, base, 14, COL.joint); disc(g, j1, 11, COL.joint);
+      seg(g, [j2, [j2[0] - 20, j2[1] + 10]], 10, "#8D97A3");
+      if (verdict === "lost") { g.fillStyle = COL.red; g.font = "800 20px Archivo, sans-serif"; g.fillText("PROTECTIVE STOP", 455, 80); }
+      if (st.view === "frame") drawArmTrack(g, armEstimate(this, st, tMid, verdict, wall), verdict);
+    },
+    says: {
+      ok: "Hand located. The robot slows smoothly as the hand gets closer (speed and separation monitoring).",
+      slip: "The hand's position jumps around, so the robot has to assume it's closer than it is and slows right down. The ring grows.",
+      lost: "Hand lost mid-reach. The safety system has to assume the worst: protective stop. Work halts until it finds the arm again.",
+      event: "Only the moving arm fires events, and it stays sharp at any speed. But the safety software would have to be built for event data."
+    },
+    why: "Robots that share space with people have to slow down or stop based on how close a person is. A camera-based system has to track the arm at its fastest, like a quick reach into the cell, and indoor lighting pushes exposures longer. A tracker that loses the arm either stops the line for nothing or, worse, misses the person.",
+    fixA: "<strong>Fix A</strong> retrains the tracker on the cell's own footage, with blur added to the few patches where motion happens. It works with the cameras already installed.",
+    fixB: "<strong>Fix B</strong> needs an event camera only while recording training data. It gives realistic per-pixel blur of the moving arm, and the deployed robot keeps its normal camera.",
+    real: 'The collaborative-robot safety spec ISO/TS 15066 (2016) defines <em>speed and separation monitoring</em>: the robot\'s allowed speed depends on the measured distance to the person. NIST has built test cells for it (<a href="https://www.nist.gov/publications/implementing-speed-and-separation-monitoring-collaborative-robot-workcells">Implementing speed and separation monitoring in collaborative robot workcells</a>). Camera-based versions stand or fall on tracking a fast-moving person.',
+    fitLabel: "A and B"
+  },
+  {
+    id: "teleop", chip: "Teaching humanoids", title: "Teaching humanoids by video",
+    tagline: "A humanoid copies an operator's pose from an ordinary camera.",
+    kind: "arm", Z: 3, featM: 0.09, featName: "forearm", hip: [165, 235],
+    speed: { label: "Hand speed", unit: "m/s", min: 1, max: 12, step: 0.5, def: 6 }, expDef: 0,
+    cap: "<b>Left: the camera's view of the operator. Right: the humanoid copying the tracked pose.</b> The robot side isn't a camera image, so it never blurs.",
+    scene(g, t, st) {
+      g.fillStyle = "#2B3440"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#1E252E"; g.fillRect(0, 330, W, 30);
+      g.fillStyle = "#3B4757"; g.fillRect(30, 40, 70, 90);
+      drawPerson(g, this.hip, this.ppm, st.omega * t);
+    },
+    overlay(g, st, tMid, verdict, wall) {
+      g.fillStyle = "#121921"; g.fillRect(330, 0, W - 330, H);
+      g.fillStyle = "#1A232E"; g.fillRect(330, 330, W - 330, 30);
+      g.fillStyle = "#AEB9C6"; g.font = "600 13px Archivo, sans-serif"; g.fillText("HUMANOID", 346, 58);
+      const est = st.view === "frame" ? armEstimate(this, st, tMid, verdict, wall) : null;
+      const b = bodyAt(this.hip, this.ppm);
+      if (est && verdict !== "lost") this.hold = { E: [est.E[0] - b.sR[0], est.E[1] - b.sR[1]], W: [est.W[0] - b.sR[0], est.W[1] - b.sR[1]] };
+      if (!this.hold) { const a = armAt([0, 0], this.ppm, 0); this.hold = { E: a.E, W: a.W }; }
+      const rb = bodyAt([480, 235], this.ppm), m = this.ppm, S = rb.sR;
+      const E = [S[0] + this.hold.E[0], S[1] + this.hold.E[1]], Wr = [S[0] + this.hold.W[0], S[1] + this.hold.W[1]];
+      seg(g, [[rb.hip[0] - 0.09 * m, rb.hip[1]], [rb.hip[0] - 0.12 * m, rb.hip[1] + 0.85 * m]], 0.12 * m, "#8D97A3");
+      seg(g, [[rb.hip[0] + 0.09 * m, rb.hip[1]], [rb.hip[0] + 0.12 * m, rb.hip[1] + 0.85 * m]], 0.12 * m, "#8D97A3");
+      g.fillStyle = COL.robot; g.fillRect(rb.neck[0] - 0.17 * m, rb.neck[1], 0.34 * m, 0.5 * m);
+      g.fillRect(rb.head[0] - 0.09 * m, rb.head[1] - 0.1 * m, 0.18 * m, 0.18 * m);
+      g.fillStyle = "#1E8AFF"; g.fillRect(rb.head[0] - 0.06 * m, rb.head[1] - 0.04 * m, 0.12 * m, 0.04 * m);
+      seg(g, [rb.sL, [rb.sL[0] - 0.05 * m, rb.sL[1] + 0.55 * m]], 0.09 * m, "#8D97A3");
+      seg(g, [S, E, Wr], 0.09 * m, verdict === "lost" && st.view === "frame" ? "#B9898B" : "#8D97A3");
+      disc(g, S, 6, COL.joint); disc(g, E, 6, COL.joint);
+      if (verdict === "lost" && st.view === "frame") { g.fillStyle = COL.red; g.font = "700 15px Archivo, sans-serif"; g.fillText("frozen on last pose", 346, 80); }
+      if (est) drawArmTrack(g, est, verdict);
+    },
+    says: {
+      ok: "The humanoid copies the operator's arm in real time.",
+      slip: "The pose estimate jitters, so the robot's arm jerks around. On a heavy humanoid that's a safety problem, not just a looks problem.",
+      lost: "Arm lost. The robot freezes on the last pose it trusted while the operator keeps moving, and the copy (and any training data it records) is wrong.",
+      event: "Events outline the moving arm crisply. A pose model trained for event data, or one trained with Fix B's realistic blur, could keep up."
+    },
+    why: "Humanoids can be driven, and taught, by a person in front of an ordinary camera: pose estimation turns the person's motion into robot commands, and the recordings become training demonstrations. The motions people most want to teach, like punches, throws and fast waves, are exactly the ones that blur.",
+    fixA: "<strong>Fix A</strong> adds blur augmentation to the operator footage. The paper's trick of pseudo-labeling slow-motion web clips also helps get labels for fast moves.",
+    fixB: "<strong>Fix B</strong> is a strong fit. Each limb moves in its own direction at its own speed, and per-pixel blur captures that. Its teacher–student stage also needs no labels on blurry footage, which are the expensive ones to make.",
+    real: 'H2O (He et al., 2024) teleoperates a full-size humanoid in real time from a single RGB camera, using human pose estimation, with motions like boxing, kicking and waving (<a href="https://arxiv.org/abs/2403.04436">arXiv 2403.04436</a>). Every fast motion depends on the pose estimate surviving blur.',
+    fitLabel: "B (A also helps)"
+  },
+  {
+    id: "drone", chip: "Agile drones", title: "Agile drones dodging obstacles",
+    tagline: "A drone's forward camera has to spot an obstacle thrown across its path.",
+    kind: "drone", Z: 4, featM: 0.15, featName: "ball",
+    speed: { label: "Obstacle speed", unit: "m/s", min: 2, max: 20, step: 1, def: 12 }, expDef: 1,
+    cap: "<b>The drone's first-person view.</b> A ball crosses about 4 m in front of it.",
+    pos(st, t) {
+      const span = W + 160, x = ((st.s * t) % span + span) % span - 80;
+      return [x, 150 - 50 * Math.sin(Math.PI * (x + 80) / span)];
+    },
+    scene(g, t, st) {
+      const sky = g.createLinearGradient(0, 0, 0, 230); sky.addColorStop(0, "#6FA3D8"); sky.addColorStop(1, "#BFD8EE");
+      g.fillStyle = sky; g.fillRect(0, 0, W, 230);
+      g.fillStyle = "#4E6B47"; g.fillRect(0, 230, W, 130);
+      g.fillStyle = "#5C6A7A"; for (const [x, w, h] of [[40, 60, 70], [120, 40, 110], [460, 70, 90], [545, 50, 60]]) g.fillRect(x, 230 - h, w, h);
+      g.fillStyle = "#3D5A3A"; for (const x of [250, 300, 380]) disc(g, [x, 215], 22, "#3D5A3A");
+      const p = this.pos(st, t); disc(g, p, st.feat / 2, "#FF7A1A");
+      seg(g, [[p[0] - st.feat * 0.35, p[1]], [p[0] + st.feat * 0.35, p[1]]], 2, "#B04A00");
+    },
+    overlay(g, st, tMid, verdict) {
+      g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1.5;
+      seg(g, [[310, 180], [330, 180]], 1.5, "rgba(255,255,255,.7)"); seg(g, [[320, 170], [320, 190]], 1.5, "rgba(255,255,255,.7)");
+      if (st.view !== "frame") return;
+      const p = this.pos(st, tMid);
+      if (verdict === "lost") { g.fillStyle = COL.red; g.font = "800 18px Archivo, sans-serif"; g.fillText("NO DETECTION", 24, 340); return; }
+      const r = st.feat / 2 + (verdict === "slip" ? st.blur / 2 : 6);
+      g.strokeStyle = vColor(verdict); g.lineWidth = 2.5; g.setLineDash(verdict === "ok" ? [] : [7, 5]);
+      g.strokeRect(p[0] - r, p[1] - r, 2 * r, 2 * r); g.setLineDash([]);
+      g.fillStyle = vColor(verdict); g.font = "700 13px Archivo, sans-serif"; g.fillText(verdict === "ok" ? "OBSTACLE" : "OBSTACLE?", p[0] - r, p[1] - r - 6);
+    },
+    says: {
+      ok: "Obstacle located. The drone can plan a dodge.",
+      slip: st => `Position uncertain by about ${Math.round(st.blur / st.ppm * 100)} cm, so the dodge has to be bigger and start earlier.`,
+      lost: "The ball smears into the sky and isn't detected. No dodge.",
+      event: "Only the moving ball fires events, so it pops out from the static background within milliseconds. This is how event-camera drones dodge."
+    },
+    why: "A fast drone has to spot moving obstacles and react within milliseconds. A 30 fps camera adds up to 33 ms of waiting between frames, and the frame it finally gets is smeared. Small, fast objects are the worst case: the blur can be longer than the object.",
+    fixA: "<strong>Fix A</strong> would help a frame-camera detector cope with smeared obstacles, but it can't remove the wait between frames.",
+    fixB: "<strong>Fix B</strong> is a contrast case. Same sensor, different job: the paper uses an event camera <em>offline</em> to teach a frame model, while these drones fly with the event camera itself, because it reacts in microseconds and never blurs. (Our reading; neither paper tests drones.)",
+    real: 'Falanga, Kleber and Scaramuzza (<a href="https://doi.org/10.1126/scirobotics.aaz9712">Science Robotics, 2020</a>) used an event camera to separate moving obstacles from the static scene, letting a quadrotor dodge obstacles at relative speeds up to 10 m/s, indoors and outdoors.',
+    fitLabel: "Event camera at runtime"
+  },
+  {
+    id: "legged", chip: "Legged robots", title: "Legged and mobile robots",
+    tagline: "The robot's own trotting shakes its camera, so the whole view blurs.",
+    kind: "legged", featPx: 10, featName: "corner patch",
+    speed: { label: "Camera shake (pitch rate)", unit: "°/s", min: 20, max: 300, step: 10, def: 120 }, expDef: 1,
+    cap: "<b>The robot's forward camera in a hallway.</b> The markers' corners are what visual odometry tracks to work out how the robot moved.",
+    A: 30,
+    scene(g, t, st) {
+      g.fillStyle = "#1E252E"; g.fillRect(0, 0, W, H);
+      g.save(); g.translate(0, this.A * Math.sin(st.omega * t));
+      g.fillStyle = "#3A4553"; g.fillRect(-20, -60, W + 40, 300);
+      g.fillStyle = "#262E38"; g.fillRect(-20, 240, W + 40, 200);
+      g.strokeStyle = "#4B5868"; g.lineWidth = 2;
+      for (let i = -6; i <= 6; i++) { g.beginPath(); g.moveTo(320 + i * 20, 240); g.lineTo(320 + i * 150, 430); g.stroke(); }
+      for (const y of [262, 295, 345, 420]) { g.beginPath(); g.moveTo(-20, y); g.lineTo(W + 20, y); g.stroke(); }
+      g.fillStyle = "#55463A"; g.fillRect(250, 120, 70, 120);
+      for (const [x, y] of MARKERS) {
+        g.fillStyle = "#F2F4F7"; g.fillRect(x - 19, y - 19, 38, 38);
+        g.fillStyle = "#111"; g.fillRect(x - 15, y - 15, 15, 15); g.fillRect(x, y, 15, 15);
+      }
+      g.restore();
+    },
+    overlay(g, st, tMid, verdict) {
+      if (st.view !== "frame") return;
+      const dy = this.A * Math.sin(st.omega * tMid), f = st.factor;
+      let keep = verdict === "ok" ? 1 : verdict === "lost" ? 0 : Math.max(0, Math.min(1, (LIMITS[1] * f - st.ratio) / ((LIMITS[1] - LIMITS[0]) * f)));
+      const n = Math.round(FEATURES.length * keep), color = vColor(verdict === "ok" ? "ok" : "slip");
+      for (let i = 0; i < n; i++) {
+        const [x, y] = FEATURES[(i * 11) % FEATURES.length], yy = y + dy;
+        seg(g, [[x - 6, yy], [x + 6, yy]], 2.5, color); seg(g, [[x, yy - 6], [x, yy + 6]], 2.5, color);
+      }
+      g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(16, 318, 210, 28);
+      g.fillStyle = vColor(verdict); g.font = "700 14px Archivo, sans-serif"; g.fillText(`VO features: ${n} / ${FEATURES.length}`, 26, 337);
+    },
+    says: {
+      ok: "Plenty of sharp corners to match from frame to frame. Visual odometry knows where the robot is.",
+      slip: "Corners smear and only some can be matched. The position estimate starts to drift.",
+      lost: "No usable corners. Visual odometry fails, and the robot falls back on its inertial sensor, which drifts within seconds.",
+      event: "Every edge fires as the camera shakes, and stays sharp. Event-based odometry keeps working through motion that blurs frames."
+    },
+    why: "On a walking robot, or a wheeled one on rough ground, the camera itself shakes. Every pixel moves at once, so the whole frame blurs. Visual odometry, which tracks corners to work out the robot's own motion, runs out of corners just when the ride gets rough.",
+    fixA: "<strong>Fix A</strong> was built for local motion: it blurs only the top few of 20 patches. When the whole frame shakes, every patch is a top patch, so its key idea helps less. (Our reading, not tested in the paper.)",
+    fixB: "<strong>Fix B</strong> measures each pixel's own motion from events, so whole-frame shake is handled naturally. (Our reading. The paper targets pose estimation, not odometry.)",
+    real: 'Ultimate SLAM (Rosinol Vidal et al., <a href="https://arxiv.org/abs/1709.06310">IEEE RA-L 2018</a>) fuses an event camera, normal frames and an IMU to keep state estimation working in high-speed and low-light scenes, and flew a quadrotor with it.',
+    fitLabel: "B (our reading)"
+  },
+  {
+    id: "sports", chip: "Sports robots", title: "Sports robots reading a swing",
+    tagline: "A robot opponent watches a player's racket arm to anticipate the shot.",
+    kind: "arm", Z: 4, featM: 0.09, featName: "forearm", hip: [330, 245],
+    speed: { label: "Racket-hand speed", unit: "m/s", min: 2, max: 20, step: 1, def: 10 }, expDef: 2,
+    cap: "<b>The robot's view across the table.</b> The opponent hits a hard forehand.",
+    scene(g, t, st) {
+      g.fillStyle = "#1C2533"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#2A2F3A"; g.fillRect(0, 230, W, 130);
+      drawPerson(g, this.hip, this.ppm, st.omega * t, { racket: true, shirt: "#E05A3D" });
+      g.fillStyle = "#1D5E8C"; g.beginPath(); g.moveTo(150, 262); g.lineTo(490, 262); g.lineTo(600, 330); g.lineTo(40, 330); g.closePath(); g.fill();
+      g.strokeStyle = "#F2F4F7"; g.lineWidth = 2; g.stroke();
+      seg(g, [[320, 262], [320, 330]], 1.5, "#F2F4F7");
+      g.fillStyle = "#11161D"; g.fillRect(40, 330, 560, 12);
+    },
+    overlay(g, st, tMid, verdict, wall) { if (st.view === "frame") drawArmTrack(g, armEstimate(this, st, tMid, verdict, wall), verdict); },
+    says: {
+      ok: "Racket arm located. The robot can read the swing early and start moving to the ball.",
+      slip: "The swing is smeared. The robot reads it late or wrong and has to wait for the ball's flight to know where to go.",
+      lost: "Swing not seen. The robot only reacts once the ball is in the air, losing time it can't get back.",
+      event: "The racket arm fires a crisp burst of events, and the still body stays silent: a clean signal of where the swing is going."
+    },
+    why: "A robot that plays against a person reads the opponent's body to anticipate the shot, the way human players do. In a hard forehand the racket arm is among the fastest things a pose tracker will ever see, while the rest of the body barely moves.",
+    fixA: "<strong>Fix A</strong> is on home turf here. The paper was built for baseball pitchers, whose throwing arm blurs while the rest of the body stays sharp, and blurring only the top few patches matches that exactly.",
+    fixB: "<strong>Fix B</strong> also fits: realistic per-pixel blur of the arm makes better training data. But it needs an event camera at the venue to record that data.",
+    real: 'Google DeepMind\'s table-tennis robot (D\'Ambrosio et al., <a href="https://arxiv.org/abs/2408.03906">arXiv 2024</a>) reached amateur human level, winning 13 of 29 matches against players it hadn\'t seen before. Fix A\'s own paper applies the idea to analyzing baseball pitches.',
+    fitLabel: "A (B also fits)"
+  }
+];
+for (const c of CASES) { if (c.Z) c.ppm = F / c.Z; }
+
+// ---------- state ----------
+const $ = s => document.querySelector(s);
+const canvas = $("#view"), ctx = canvas.getContext("2d");
+const sub = document.createElement("canvas"); sub.width = W * SCALE; sub.height = H * SCALE;
+const sctx = sub.getContext("2d");
+const EW = 320, EH = 180;
+const mkEv = () => { const c = document.createElement("canvas"); c.width = EW; c.height = EH; return c; };
+const evA = mkEv(), evB = mkEv(), evOut = mkEv();
+const eaCtx = evA.getContext("2d", { willReadFrequently: true }), ebCtx = evB.getContext("2d", { willReadFrequently: true }), eoCtx = evOut.getContext("2d");
+const evImg = eoCtx.createImageData(EW, EH);
+
+let cur = 0, view = "frame", trained = false, paused = false, simT = 0, lastWall = performance.now();
+const settings = CASES.map(c => ({ v: c.speed.def, e: c.expDef }));
+
+// physics for the current settings
+function physics(c, v, expDen) {
+  const exp = 1 / expDen;
+  let s, feat, omega;
+  if (c.kind === "arm") { s = v * c.ppm; feat = c.featM * c.ppm; omega = v / ARM_K; }
+  else if (c.kind === "drone") { s = v * c.ppm; feat = c.featM * c.ppm; omega = 0; }
+  else { s = v * DEG * F; feat = c.featPx; omega = s / c.A; }
+  return { exp, s, feat, omega, peakBlur: s * exp };
+}
+function instSpeed(c, st, t) {
+  if (c.kind === "arm") return armRate(st.omega * t) * c.ppm * st.omega;
+  if (c.kind === "drone") return st.s;
+  return c.A * st.omega * Math.abs(Math.cos(st.omega * t));
+}
+function judge(ratio, factor) { return ratio < LIMITS[0] * factor ? "ok" : ratio < LIMITS[1] * factor ? "slip" : "lost"; }
+
+// ---------- rendering ----------
+function renderFrame(c, st) {
+  const N = Math.max(2, Math.min(24, Math.ceil(st.peakBlur / 3) + 1));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let k = 0; k < N; k++) {
+    const tk = simT - st.exp + st.exp * k / (N - 1);
+    sctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); c.scene(sctx, tk, st);
+    ctx.globalAlpha = 1 / (k + 1); ctx.drawImage(sub, 0, 0);   // running mean = the exposure
+  }
+  ctx.globalAlpha = 1;
+}
+function renderEvents(c, st) {
+  eaCtx.setTransform(EW / W, 0, 0, EH / H, 0, 0); c.scene(eaCtx, simT, st);
+  ebCtx.setTransform(EW / W, 0, 0, EH / H, 0, 0); c.scene(ebCtx, simT - EVW, st);
+  const a = eaCtx.getImageData(0, 0, EW, EH).data, b = ebCtx.getImageData(0, 0, EW, EH).data, o = evImg.data;
+  const lum = (d, i) => Math.log(0.02 + (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255);
+  for (let i = 0; i < o.length; i += 4) {
+    const d = lum(a, i) - lum(b, i);
+    if (d > EV_THR) { o[i] = 255; o[i + 1] = 90; o[i + 2] = 95; }
+    else if (d < -EV_THR) { o[i] = 80; o[i + 1] = 140; o[i + 2] = 255; }
+    else { o[i] = 6; o[i + 1] = 9; o[i + 2] = 13; }
+    o[i + 3] = 255;
+  }
+  eoCtx.putImageData(evImg, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(evOut, 0, 0, W * SCALE, H * SCALE); ctx.imageSmoothingEnabled = true;
+}
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - lastWall) / 1000); lastWall = now;
+  if (!paused) simT += dt * SLOW;
+  const c = CASES[cur], set = settings[cur], factor = trained ? 2 : 1;
+  const st = physics(c, set.v, EXPOSURES[set.e]);
+  const tMid = simT - st.exp / 2;
+  st.blur = instSpeed(c, st, tMid) * st.exp; st.ratio = st.blur / st.feat; st.factor = factor; st.view = view;
+  const verdict = judge(st.ratio, factor);
+
+  if (view === "frame") renderFrame(c, st); else renderEvents(c, st);
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  c.overlay(ctx, st, tMid, view === "frame" ? verdict : "ok", now / 1000, paused ? 0 : dt);
+  updateReadout(c, st, verdict);
+  requestAnimationFrame(tick);
+}
+
+// ---------- UI ----------
+const fmtV = (c, v) => `${v} ${c.speed.unit}`;
+function updateReadout(c, st, verdict) {
+  const vEl = $("#verdict");
+  if (view === "event") {
+    vEl.className = "verdict event"; vEl.textContent = "No blur";
+    $("#blurNow").textContent = "0 px (events)"; $("#blurPeak").textContent = `${st.peakBlur.toFixed(0)} px on a frame camera`;
+    $("#robotSays").textContent = c.says.event; $("#meterFill").style.width = "0%";
+    return;
+  }
+  vEl.className = "verdict " + verdict;
+  vEl.textContent = verdict === "ok" ? "Tracking" : verdict === "slip" ? "Slipping" : "Lost";
+  $("#blurNow").textContent = `${st.blur.toFixed(0)} px (${st.ratio.toFixed(1)}× the ${c.featName})`;
+  $("#blurPeak").textContent = `${st.peakBlur.toFixed(0)} px`;
+  const say = c.says[verdict]; $("#robotSays").textContent = typeof say === "function" ? say(st) : say;
+  const max = LIMITS[1] * st.factor * 1.5;
+  const fill = $("#meterFill"); fill.style.width = Math.min(100, st.ratio / max * 100) + "%";
+  fill.style.background = `var(--${verdict === "ok" ? "ok" : verdict})`;
+  $("#tick1").style.left = (LIMITS[0] * st.factor / max * 100) + "%";
+  $("#tick2").style.left = (LIMITS[1] * st.factor / max * 100) + "%";
+}
+
+function selectCase(i) {
+  cur = i; const c = CASES[i], set = settings[i];
+  document.querySelectorAll("#caseTabs button").forEach((b, j) => b.setAttribute("aria-selected", j === i));
+  $("#title").textContent = c.title; $("#tagline").textContent = c.tagline; $("#cap").innerHTML = c.cap;
+  $("#speedLabel").textContent = c.speed.label;
+  const sp = $("#speed"); sp.min = c.speed.min; sp.max = c.speed.max; sp.step = c.speed.step; sp.value = set.v;
+  $("#exp").value = set.e; syncOutputs();
+  $("#why").textContent = c.why; $("#fixA").innerHTML = c.fixA; $("#fixB").innerHTML = c.fixB; $("#real").innerHTML = c.real;
+}
+function syncOutputs() {
+  const c = CASES[cur], set = settings[cur];
+  $("#speedOut").textContent = fmtV(c, set.v);
+  $("#expOut").textContent = `1/${EXPOSURES[set.e]} s`; $("#chipExp").textContent = `Exposure 1/${EXPOSURES[set.e]} s`;
+}
+function setView(v) {
+  view = v;
+  document.querySelectorAll("#viewSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  document.querySelectorAll("#modelSeg button").forEach(b => b.disabled = v === "event");
+  $("#chipView").textContent = v === "frame" ? "Frame camera" : "Event camera · last 2 ms";
+}
+function setPaused(p) { paused = p; $("#pauseBtn").textContent = p ? "Play (space)" : "Pause (space)"; $("#chipPause").hidden = !p; }
+
+function buildTabs() {
+  const nav = $("#caseTabs");
+  CASES.forEach((c, i) => {
+    const b = document.createElement("button"); b.setAttribute("role", "tab");
+    b.innerHTML = `<span>${i + 1}</span>${c.chip}`; b.onclick = () => selectCase(i); nav.appendChild(b);
+  });
+}
+function buildGlance() {
+  const pill = v => `<span class="pill ${v}">${v === "ok" ? "Tracking" : v === "slip" ? "Slipping" : "Lost"}</span>`;
+  $("#glance").innerHTML = CASES.map((c, i) => {
+    const st = physics(c, c.speed.def, EXPOSURES[c.expDef]), r = st.peakBlur / st.feat;
+    return `<tr data-i="${i}"><td><b>${c.chip}</b></td><td>${c.featName} (${st.feat.toFixed(0)} px)</td><td class="num">${fmtV(c, c.speed.def)}</td><td class="num">1/${EXPOSURES[c.expDef]} s</td>` +
+      `<td class="num">${st.peakBlur.toFixed(0)} px (${r.toFixed(1)}×)</td><td>${pill(judge(r, 1))}</td><td>${pill(judge(r, 2))}</td><td>${c.fitLabel}</td></tr>`;
+  }).join("");
+  document.querySelectorAll("#glance tr").forEach(tr => tr.onclick = () => { selectCase(+tr.dataset.i); window.scrollTo({ top: 0, behavior: "smooth" }); });
+}
+
+$("#speed").oninput = e => { settings[cur].v = +e.target.value; syncOutputs(); };
+$("#exp").oninput = e => { settings[cur].e = +e.target.value; syncOutputs(); };
+document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => setView(b.dataset.v));
+document.querySelectorAll("#modelSeg button").forEach(b => b.onclick = () => {
+  trained = b.dataset.m === "trained";
+  document.querySelectorAll("#modelSeg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
+$("#pauseBtn").onclick = () => setPaused(!paused);
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !["BUTTON", "INPUT", "A"].includes(e.target.tagName)) { e.preventDefault(); setPaused(!paused); }
+});
+
+buildTabs(); buildGlance(); selectCase(0); setView("frame");
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

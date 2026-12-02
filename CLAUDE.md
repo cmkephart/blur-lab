@@ -1,3 +1,5 @@
+@AGENTS.md
+
 <!-- Source: https://github.com/forrestchang/andrej-karpathy-skills (MIT), commit 2c60614 -->
 
 # CLAUDE.md
