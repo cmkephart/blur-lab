@@ -76,3 +76,11 @@ The class asks how we used AI on this project, so this file records every AI-ass
   - The page openly says which parts are illustrative: the verdict thresholds, the "trained model tolerates 2× blur" assumption, and our own reading of the papers for the drone and legged cases.
   - Asked for it to be pushed to GitHub after testing.
 - **Files changed:** `demo/robotics.html` (created), `demo/index.html` (one link added), `AI_LOG.md`
+
+### 2026-12-02: README file list updated
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** README
+- **What we asked the AI:** Add the new page and the AI log to the README's file list.
+- **What the AI suggested or did:** It offered this as a follow-up after the robotics page was pushed. It added `AI_LOG.md`, `AGENTS.md`, `CLAUDE.md` and `demo/robotics.html` to the "Files" section, and changed nothing else in the README.
+- **What we decided and why:** Approved, so the README matches what's in the repo.
+- **Files changed:** `README.md`, `AI_LOG.md`

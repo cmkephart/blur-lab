@@ -59,8 +59,12 @@ The first time you load it, it needs internet to download the pose model (about 
 ## Files
 
 ```
-README.md        this file
-demo/index.html  the whole site: HTML, CSS and JavaScript in one file
+README.md           this file
+AI_LOG.md           shared log of how the team used AI (required by the class)
+AGENTS.md           instructions for AI agents, including logging to AI_LOG.md
+CLAUDE.md           loads AGENTS.md for Claude Code
+demo/index.html     the main demo: HTML, CSS and JavaScript in one file
+demo/robotics.html  "Motion blur in real robots": an interactive simulator of five robotics cases
 ```
 
 ## Credits
