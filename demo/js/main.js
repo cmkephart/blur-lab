@@ -4,10 +4,11 @@ import { pose, loadPose, detect, drawSkeleton } from "./pose.js";
 import { analyzeMotion, motionLevel, frameMoved, resizeA, renderFlow } from "./fixA.js";
 import { analyzeEvents, eventStats, resizeB, renderEvent } from "./fixB.js";
 import { renderCompare } from "./compare.js";
-import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats, initWalkA, stepWalkA } from "./ui.js";
+import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats, initWalkA, stepWalkA, initWalkB, stepWalkB } from "./ui.js";
 import { runIntro } from "./intro.js";
-import { initTourA, stopTour, narrateStep } from "./tour.js";
+import { initTours, stopTour, narrateStep } from "./tour.js";
 import { renderConceptsA, initConceptsA } from "./conceptsA.js";
+import { renderConceptsB, initConceptsB, trackPose } from "./conceptsB.js";
 import { findFastest } from "./scan.js";
 
 const video = document.createElement("video");
@@ -122,6 +123,7 @@ function capture() {
   analyzeMotion(frame.canvas);
   analyzeEvents(frame.canvas, controls.evThr);
   detect("live", frame.canvas);
+  trackPose(pose.live);
   updateTracking(motionLevel());
   dirty = true;
 }
@@ -151,7 +153,7 @@ function render() {
   const [c1, c2] = views;
   if (view === "break") { c1.drawImage(frame.canvas, 0, 0); drawSkeleton(c1, pose.live); }
   else if (view === "flow") { renderFlow(c1, c2, controls); renderConceptsA(controls, frozen); }
-  else if (view === "event") { renderEvent(c1, c2, controls); showEventStats(eventStats()); }
+  else if (view === "event") { renderEvent(c1, c2, controls); showEventStats(eventStats()); renderConceptsB(controls, frozen); }
   else renderCompare(views, controls);
 }
 let frames = 0, fpsT = performance.now();
@@ -171,7 +173,7 @@ function loop() {
 const LAYOUT = {
   break:   { figs: [1], caps: ["What the robot sees, with its pose estimate in blue"] },
   flow:    { figs: [1, 2], tag: "A" },   // captions come from CAPS_A, one pair per walk-through step
-  event:   { figs: [1, 2], tag: "B", caps: ["Simulated event camera: red got brighter, blue got darker, yellow arrows show motion", "<b>Fix B</b> training image: every moving region is smeared along its own motion"] },
+  event:   { figs: [1, 2], tag: "B" },   // captions come from CAPS_B, one pair per walk-through step
   compare: { figs: [1, 2, 3, 4], caps: ["Original frame", "Simulated events", "<b>Fix A</b> training image", "<b>Fix B</b> training image"] }
 };
 const CAPS_A = [
@@ -180,15 +182,23 @@ const CAPS_A = [
   ["The top patches, with arrows showing which way they moved", "<b>Fix A</b> training image: the top patches smeared along their motion"],
   ["Motion per patch: brighter means more movement", "<b>Fix A</b> training image: only the top patches are blurred"],
 ];
+const CAPS_B = [
+  ["Simulated event camera: red got brighter, blue got darker", "The sharp frame, untouched so far"],
+  ["Events, with yellow arrows showing how each region moved", "The sharp frame, still untouched"],
+  ["Events and motion arrows", "<b>Fix B</b> training image: every moving region smeared along its own motion"],
+  ["", "<b>Fix B</b> training image: the joint labels from the sharp frame still fit"],
+];
 function setView(v) {
   view = v; dirty = true;
   $$(".steps button").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.view === v)); b.tabIndex = b.dataset.view === v ? 0 : -1; });
   $$("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== v; });
-  const L = LAYOUT[v], train = v === "flow" && controls.stepA === 4;   // Fix A step 4: the card replaces image 1
-  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i) || (train && i === 1); });
-  $("#trainCard").hidden = !train;
+  // Step 4 of either walk-through: its card replaces image 1
+  const L = LAYOUT[v], train = v === "flow" && controls.stepA === 4, trainB = v === "event" && controls.stepB === 4;
+  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i) || ((train || trainB) && i === 1); });
+  $("#trainCard").hidden = !train; $("#trainCardB").hidden = !trainB;
   $("#conceptsA").hidden = $("#walkBar").hidden = v !== "flow";
-  (v === "flow" ? CAPS_A[controls.stepA - 1] : L.caps).forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
+  $("#conceptsB").hidden = $("#walkBarB").hidden = v !== "event";
+  (v === "flow" ? CAPS_A[controls.stepA - 1] : v === "event" ? CAPS_B[controls.stepB - 1] : L.caps).forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
   const tag = $("#tag2"); tag.hidden = !L.tag; if (L.tag) { tag.textContent = L.tag; tag.className = "tag " + L.tag.toLowerCase(); }
   $("#canvases").classList.toggle("two", L.figs.length > 1);
 }
@@ -234,12 +244,15 @@ document.addEventListener("keydown", e => {
   }
   // Fix A walk-through: arrow keys anywhere else, or a presentation clicker (Page Up / Page Down)
   const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
-  if (step && view === "flow" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkA(step); narrateStep(); }
+  if (step && view === "flow" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkA(step); narrateStep("a"); }
+  if (step && view === "event" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkB(step); narrateStep("b"); }
 });
 initUI(() => { dirty = true; });
 initWalkA(() => setView(view));
+initWalkB(() => setView(view));
 initConceptsA(() => { dirty = true; });
-initTourA({ isReady: () => ready, isLive: () => !!stream, isFrozen: () => frozen, setFrozen, videoTime: () => video.currentTime,
+initConceptsB(() => { dirty = true; });
+initTours({ isReady: () => ready, isLive: () => !!stream, isFrozen: () => frozen, setFrozen, videoTime: () => video.currentTime,
   isPitch: () => pitch, playPitchToRelease: () => playTo(0, releaseAt()),
   fastest: () => fastest, scanning: () => scanning, playToFastest: jumpToFastest });
 initShutterUI(onShutterChange);

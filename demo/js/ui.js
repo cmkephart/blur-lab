@@ -1,13 +1,15 @@
 // Panel UI: sliders and their readouts, the tracking verdict, the slip counter,
-// the Table 2 chart, and warnings.
+// both papers' Table 2 charts, the walk-throughs, and warnings.
 import { $, $$, clamp, shutter, exposureMs } from "./util.js";
 import { pose, vis, LEFT, RIGHT } from "./pose.js";
 
 let walkA = 1;   // Fix A walk-through step, 1–4
+let walkB = 1;   // Fix B walk-through step, 1–4
 
 // ---------- current settings (read live from the sliders) ----------
 export const controls = {
   get stepA() { return walkA; },
+  get stepB() { return walkB; },
   get nPatch() { return +$("#nPatch").value; },
   get nPass() { return +$("#nPass").value; },
   get len() { return +$("#len").value; },
@@ -67,8 +69,12 @@ function paintArms() {
 function countSlip() { const now = performance.now(); if (now - lastSlip > 600) { slips++; lastSlip = now; $("#slipCount").textContent = slips; } }
 
 // ---------- step 3 readout ----------
-export function showEventStats({ events, moving, cells }) {
-  $("#evCount").textContent = events.toLocaleString(); $("#evCells").textContent = `${moving} of ${cells}`;
+// Events per second, refreshed at most twice a second so it can be read (e.g. "48.2K").
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+let rateShownAt = 0;
+export function showEventStats({ rate }) {
+  const now = performance.now(); if (now - rateShownAt < 500) return;
+  rateShownAt = now; $("#evRate").textContent = compact.format(rate);
 }
 
 // ---------- the paper's Table 2: loss by number of stacked blur filters ----------
@@ -113,6 +119,54 @@ export function initWalkA(onStep) {
   onWalk = onStep;
 }
 
+// ---------- Fix B walk-through ----------
+// The same pattern as Fix A's: each step changes what the canvases show and which text and
+// controls the panel shows.
+let onWalkB = () => {};
+export function setWalkB(n) {
+  walkB = clamp(n, 1, 4);
+  $$("#walkB [data-step]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.step === walkB)));
+  $$("#walkSayB [data-step]").forEach(d => { d.hidden = +d.dataset.step !== walkB; });
+  $$('[data-panel="event"] [data-from]').forEach(el => { el.hidden = walkB < +el.dataset.from; });
+  $("#walkBackB").disabled = $("#barBackB").disabled = walkB === 1;
+  $("#walkNextB").disabled = $("#barNextB").disabled = walkB === 4;
+  const title = $(`#walkB [data-step="${walkB}"]`).textContent.replace(/^\d/, "").trim();   // drop the step number
+  $("#barLabelB").textContent = `Step ${walkB} of 4 · ${title}`;
+  onWalkB();
+}
+export const stepWalkB = delta => setWalkB(walkB + delta);
+export function initWalkB(onStep) {
+  $$("#walkB button").forEach(b => b.addEventListener("click", () => setWalkB(+b.dataset.step)));
+  $$("#walkBackB, #barBackB").forEach(b => b.addEventListener("click", () => stepWalkB(-1)));
+  $$("#walkNextB, #barNextB").forEach(b => b.addEventListener("click", () => stepWalkB(1)));
+  // Mouse clicks don't move focus to these buttons, so space still freezes right after a click.
+  $$("#walkB button, #walkBackB, #walkNextB, #barBackB, #barNextB").forEach(b => b.addEventListener("mousedown", e => e.preventDefault()));
+  setWalkB(1);
+  onWalkB = onStep;
+}
+
+// ---------- the Fix B paper's Table 2: blurry-image accuracy as each piece is added ----------
+// mAP on EHPT-XC's blurry test images: rows A, B, D and E of Kim, Cho & Yoon's Table 2, plus
+// the image+event model trained with hand labels on blurry images (Table 1) as a reference.
+const TABLE2B = [37.5, 40.4, 50.4, 51.6];
+const STAGES_B = ["none", "fake blur", "+ student", "+ check"];
+const STAGES_B_OUT = ["none", "fake blur", "fake blur, student", "all 3"];
+const ORACLE_B = 54.2;
+function drawStagesB(sel) {
+  const svg = $("#stagesB"), max = 60, bw = 48, gap = 26, x0 = 26, base = 104, hMax = 84, y = v => base - v / max * hMax;
+  let s = `<line x1="${x0 - 6}" y1="${base}" x2="316" y2="${base}" stroke="currentColor" stroke-opacity=".25"/>`;
+  TABLE2B.forEach((v, i) => {
+    const x = x0 + i * (bw + gap), o = i <= sel ? 1 : 0.3;
+    s += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${base - y(v)}" rx="3" fill="${i ? "var(--b)" : "var(--muted)"}" opacity="${o}"/>`;
+    // values sit inside the bars, so the dashed reference line can't cross them
+    s += `<text x="${x + bw / 2}" y="${y(v) + 15}" text-anchor="middle" style="fill: var(--bg)" opacity="${o}">${v.toFixed(1)}</text>`;
+    s += `<text x="${x + bw / 2}" y="${base + 14}" text-anchor="middle">${STAGES_B[i]}</text>`;
+  });
+  s += `<line x1="${x0 - 6}" y1="${y(ORACLE_B)}" x2="316" y2="${y(ORACLE_B)}" stroke="var(--ok)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s += `<text x="${x0 - 6}" y="${y(ORACLE_B) - 4}">${ORACLE_B} hand labels</text>`;
+  svg.innerHTML = s;
+}
+
 // ---------- slow shutter ----------
 export const SHUTTER_OFF_LABEL = "Not fast enough? Try the slow shutter mode!";
 // Reflect the shared shutter state in the lab (button, slider, hint, badge).
@@ -138,7 +192,7 @@ export const setRange = (id, v) => { const i = $("#" + id); i.value = v; i.dispa
 
 // onChange fires whenever any panel setting changes, so the view can redraw.
 export function initUI(onChange) {
-  for (const el of [$("aside"), $("#trainCard")]) {   // the panel, and Fix A's step 4 card in the stage
+  for (const el of [$("aside"), $("#trainCard"), $("#trainCardB")]) {   // the panel, and the step 4 cards in the stage
     el.addEventListener("input", onChange);
     el.addEventListener("change", onChange);
   }
@@ -150,6 +204,7 @@ export function initUI(onChange) {
   bindOut("evThr", v => (+v).toFixed(2));
   bindOut("bSteps", v => 2 * v + 1);
   bindOut("bStrength", v => (+v).toFixed(1) + "×");
+  bindOut("bStage", v => STAGES_B_OUT[v], drawStagesB);
   $("#dirMode").addEventListener("change", e => { $("#angleCtl").hidden = e.target.value !== "fixed"; });
 
   $("#paperBtn").addEventListener("click", () => { setRange("nPatch", 3); setRange("nPass", 2); });

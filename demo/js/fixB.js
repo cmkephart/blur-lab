@@ -1,8 +1,8 @@
 // Fix B (Kim, Cho & Yoon, 2025): an event camera says how things moved, then the sharp
 // frame is warped along that motion and averaged. analyzeEvents simulates the events and
 // finds motion per 8×8 block; buildBlurB does the warp-and-average.
-import { makeCanvas, readableCtx, downscaleGray, blockMatch, frame } from "./util.js";
-import { detect, drawSkeleton } from "./pose.js";
+import { $, makeCanvas, readableCtx, downscaleGray, blockMatch, frame } from "./util.js";
+import { pose, detect, drawSkeleton, armScore } from "./pose.js";
 
 const EW = 160;          // event sensor width (height follows the video's aspect ratio)
 const CELL = 8;          // motion is estimated per 8×8 block of event pixels
@@ -14,6 +14,7 @@ const evView = makeCanvas(), evctx = evView.getContext("2d");
 const outB = makeCanvas(), bctx = outB.getContext("2d");
 
 let EH = 120, ECOLS = 20, EROWS = 15;
+let recent = [], evRate = 0;   // [time, events] for each frame in the last second, and their sum
 let refLog = null, prevE = null, evFrame = null, evDisp = null, cellFx = null, cellFy = null, evTotal = 0, evMoving = 0;
 let accR, accG, accB, cnt;   // blur accumulation buffers
 
@@ -22,13 +23,16 @@ export function resizeB(W, H) {
   EH = Math.max(CELL, Math.round(EW * H / W));
   evIn.width = evView.width = EW; evIn.height = evView.height = EH;
   ECOLS = Math.floor(EW / CELL); EROWS = Math.floor(EH / CELL);
-  refLog = null; prevE = null;
+  refLog = null; prevE = null; recent = []; evRate = 0;
   evFrame = new Int8Array(EW * EH); evDisp = new Float32Array(EW * EH);
   cellFx = new Float32Array(ECOLS * EROWS); cellFy = new Float32Array(ECOLS * EROWS);
   const n = W * H; accR = new Float32Array(n); accG = new Float32Array(n); accB = new Float32Array(n); cnt = new Float32Array(n);
 }
 
-export const eventStats = () => ({ events: evTotal, moving: evMoving, cells: ECOLS * EROWS });
+// rate: events fired in the frames of the last second (it holds still while the frame is frozen)
+// This frame's events (count per event pixel, sign = polarity) and motion per 8×8 block, for conceptsB.js.
+export const eventMaps = () => ({ EW, EH, CELL, ECOLS, EROWS, events: evFrame, fx: cellFx, fy: cellFy });
+export const eventStats = () => ({ events: evTotal, rate: evRate, moving: evMoving, cells: ECOLS * EROWS });
 
 // ---------- simulated events + motion where events fired ----------
 // An event fires when a pixel's log brightness moves more than the threshold C away
@@ -44,6 +48,10 @@ export function analyzeEvents(src, C) {
     evFrame[i] = Math.max(-127, Math.min(127, k));
     evDisp[i] = 0.45 * evDisp[i] + k;
   }
+  const now = performance.now();
+  recent.push([now, evTotal]);
+  while (recent[0][0] < now - 1000) recent.shift();
+  evRate = recent.reduce((sum, [, n]) => sum + n, 0);
   // motion per 8×8 block, only where enough events fired
   evMoving = 0;
   for (let cy = 0; cy < EROWS; cy++) for (let cx = 0; cx < ECOLS; cx++) {
@@ -137,8 +145,19 @@ export function drawEvents(ctx, showFlow) {
 }
 
 // ---------- step 3 view ----------
+// opts.stepB is the walk-through step: 1 what fires, 2 how it moved, 3 warp and average,
+// 4 teacher and student (the full view). The right canvas stays the sharp frame until step 3.
 export function renderEvent(c1, c2, opts) {
-  drawEvents(c1, opts.showFlow);
+  const step = opts.stepB;
+  drawEvents(c1, opts.showFlow && step >= 2);
+  if (step < 3) { c2.drawImage(frame.canvas, 0, 0); return; }
   buildBlurB(opts); c2.drawImage(outB, 0, 0);
-  if (opts.poseOnB) drawSkeleton(c2, detect("b", outB));
+  if (step === 4) {
+    const lmB = opts.poseOnB ? detect("b", outB) : null;
+    drawSkeleton(c2, lmB);
+    // the step 4 card: how sure the pose model is of the arms, sharp frame vs this training image
+    const show = lm => pose.state !== "ready" ? "–" : lm ? Math.round(armScore(lm) * 100) + "%" : "lost";
+    $("#confSharpB").textContent = show(pose.live);
+    $("#confBlurB").textContent = opts.poseOnB ? show(lmB) : "–";
+  }
 }

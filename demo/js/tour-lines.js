@@ -58,6 +58,46 @@ export const LINES = {
   walk3: { text: "Each chosen patch is smeared along its arrow, the way a slow shutter smears a moving arm. Everything else stays sharp, so the fake blur lands where real blur would, not over the whole picture." },
   walk4a: { text: "Images like the one on the right become training data. The joint labels come from the sharp frame, so the pose model learns where an arm is even when it's a smear." },
   walk4b: { text: "How much blur is enough? Move the slider in the card on the left: in the paper's Table 2, 2 filters gave the lowest pose loss, and 3 or more did worse than no blur at all." },
+
+  // ---------- Fix B tour ----------
+  // Figures come from Kim, Cho & Yoon, arXiv 2507.22438 (2025): Tables 1, 2 and 7, mAP on the
+  // blurry test images of EHPT-XC. The catching lines (swing, gotIt, ...), s4c, s4struggles,
+  // s4copes, s4noPerson and outro are shared with the Fix A tour.
+  bHook1: { text: "Fix B, from KAIST in South Korea, attacks the same blur with a different kind of camera: an event camera.",
+            say: "Fix B, from Kaiste in South Korea, attacks the same blur with a different kind of camera: an event camera." },
+  bHook2: { text: "An ordinary camera opens its shutter, gathers light, then saves a picture. Anything that moves while the shutter is open smears." },
+  bHook3: { text: "An event camera has no shutter and takes no pictures. Each pixel reports the instant its own brightness changes, within microseconds, so a fast arm never smears." },
+
+  b1a: { text: "Step one: see what an event camera sees. Your webcam isn't one, so this page fakes one from the change between frames." },
+  b1b: { text: "Red pixels got brighter. Blue pixels got darker. Anything that stayed still sends nothing, so the wall disappears." },
+
+  b2a: { text: "Step two: work out how everything moved. The paper trains a network to read that straight from the events, for every pixel." },
+  b2b: { text: "It takes the events from just before to just after the sharp photo, and measures how far each pixel had moved at ten moments in that window." },
+  b2c: { text: "Here, the yellow arrows come from a simpler stand-in: block matching, only where events fired." },
+
+  b3a: { text: "Step three: make the blur. The sharp photo is pushed along those arrows, once for each of the ten moments." },
+  b3b: { text: "Averaging those copies with the original gives the smear a slow shutter would have made. Where a push leaves a hole, that copy is skipped." },
+  b3c: { text: "Every pixel smears by its own motion: a fast hand a lot, a slow shoulder a little, the wall not at all." },
+  b3d: { text: "Here's the key. The photo started sharp, so its joint labels still fit. Every fake blurry image comes already labeled." },
+
+  b4a: { text: "Step four: learn from real blur, with no one labeling it." },
+  b4b: { text: "Real blurry footage has no joint labels. Getting sharp and blurry shots of the same moment takes two cameras behind a beam splitter." },
+  b4c: { text: "So first, a teacher trains on the fake blur. One part reads the events alone, one reads image and events together, and a third network merges their guesses." },
+  b4d: { text: "The teacher then labels real blurry footage, and a student learns from those guesses. Poses the teacher isn't sure of are left out." },
+  b4e: { text: "Then they check each other. Only joints both of them trust are kept, and the teacher, then the student, trains again." },
+  b4f: { text: "Did it work? Watch the chart. A tracker trained only on sharp images scored 37.5 on real blurry footage." },
+  b4g: { text: "The fake blur alone raised that to 40.4. Adding the student, 50.4. With the two checking each other, 51.6." },
+  b4h: { text: "Trackers trained with hand labels on blurry images scored 54 to 59, so it closes most of the gap without a single blurry label." },
+  b4i: { text: "After training, the student even works without the event camera: from images alone it scored 46, against 29 for the sharp-trained tracker." },
+
+  // Fix B's manual walk-through: spoken when the viewer changes step, and the panel text for each step.
+  walkB1: { text: "An event camera has no shutter and takes no pictures. Each pixel watches its own brightness and fires an event the instant it changes: red when it gets brighter, blue when it gets darker. Still things send nothing, so the outline of your moving arm lights up and the wall goes dark." },
+  walkB2: { text: "The paper trains a network to read optical flow straight from the events: which way each pixel went, and how far. It takes the events from just before to just after the sharp photo and measures the motion at ten moments in that window, five before and five after." },
+  walkB3a: { text: "The sharp photo is pushed along the motion to each of those moments, and the copies are averaged with the original. That's what a slow shutter does: it adds up the light while the arm moves. Every pixel smears by its own motion, and where a push leaves a hole, that copy is skipped." },
+  walkB3b: { text: "The photo started sharp, so its joint labels still fit. Every fake blurry image comes already labeled." },
+  walkB4a: { text: "Real blurry footage has no joint labels, and matching sharp and blurry shots of one moment take two cameras behind a beam splitter. So a teacher trains on the fake blur, reading the events alone and image plus events, with a third network merging the two. The teacher labels real blurry footage, a student learns from its confident guesses, then each scores the other's poses and only joints both trust are kept." },
+  walkB4b: { text: "Did it work? The card beside the image shows the paper's Table 2: on real blurry footage, accuracy rose from 37.5 to 51.6, close to trackers trained with hand labels on blurry images (54.2 to 58.8)." },
 };
 // Which lines the manual walk-through speaks for each step.
 export const WALK = { 1: ["walk1"], 2: ["walk2"], 3: ["walk3"], 4: ["walk4a", "walk4b"] };
+export const WALK_B = { 1: ["walkB1"], 2: ["walkB2"], 3: ["walkB3a", "walkB3b"], 4: ["walkB4a", "walkB4b"] };

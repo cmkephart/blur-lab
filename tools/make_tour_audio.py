@@ -1,4 +1,4 @@
-"""Re-record the Fix A guided tour's voice (demo/audio/tour/*.mp3) from demo/js/tour-lines.js.
+"""Re-record the voice of the Fix A and Fix B guided tours (demo/audio/tour/*.mp3) from demo/js/tour-lines.js.
 
 Uses Kokoro-82M (Apache-2.0) through kokoro-onnx, voice af_heart. Run it after editing a line:
 

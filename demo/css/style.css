@@ -68,6 +68,11 @@ button, input, select { font: inherit; color: inherit; }
 
 main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; padding: 0 clamp(16px, 4vw, 48px) 24px; align-items: start; }
 @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+/* Beside the video, the panel sticks to the top of the window and scrolls on its own, so its
+   sliders can be reached without scrolling the video out of view. */
+@media (min-width: 921px) {
+  main > .panel { position: sticky; top: 12px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; scrollbar-gutter: stable; }
+}
 
 .stage { position: relative; background: var(--stage); border-radius: 14px; padding: 12px; min-height: 360px; }
 .canvases { display: grid; gap: 12px; }
@@ -133,8 +138,10 @@ figcaption b { color: #fff; }
 .count { display: flex; align-items: baseline; gap: 10px; margin: 14px 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .count strong { font-size: 2rem; font-weight: 800; font-stretch: 75%; }
 .count span { color: var(--muted); font-size: 0.9375rem; }
-.stat { font-size: 0.875rem; color: var(--muted); margin: 6px 0; }
-.stat b { color: var(--ink); }
+/* Fix B's event rate: one line of fixed height, digits of equal width, so updates never move the page */
+.rate { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 14px; padding: 8px 12px; border-radius: 8px; background: var(--bg); white-space: nowrap; }
+.rate span { color: var(--muted); font-size: 0.8125rem; font-weight: 650; }
+.rate b { min-width: 5ch; text-align: right; font-size: 1.25rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
 .ctl { margin: 14px 0; }
 .ctl label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.9375rem; }
@@ -160,6 +167,8 @@ figcaption b { color: #fff; }
 .walk button span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); font-size: 0.8125rem; font-weight: 700; }
 .walk button[aria-pressed="true"] { border-color: var(--a); }
 .walk button[aria-pressed="true"] span { background: var(--a); color: #111; }
+#walkB button[aria-pressed="true"] { border-color: var(--b); }
+#walkB button[aria-pressed="true"] span { background: var(--b); color: var(--bg); }
 .say { margin-top: 14px; }
 .panel .say p:not(.hint) { color: var(--ink); font-size: 1rem; margin-bottom: 10px; }
 
@@ -230,6 +239,9 @@ footer a { color: var(--signal-text); }
 .concepts.waiting .concept-grid { opacity: .45; pointer-events: none; }
 .concept { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .concept-n { margin: 0 0 4px; color: var(--a); font-size: 0.8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+/* Fix B's section (conceptsB.js) uses Fix B's purple, which passes 4.5:1 on --surface and --bg in both themes */
+.concepts.b .concepts-head .kicker, .concepts.b .concept-n { color: var(--b); }
+.concepts.b .concept-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }   /* four cards: 2 × 2 */
 .concept h3 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 750; }
 .concept > p { margin: 0 0 12px; color: var(--muted); font-size: 0.9375rem; }
 .concept > p b { color: var(--ink); }

@@ -148,6 +148,22 @@
         </div>
         <label class="check"><input type="checkbox" id="poseOnA" checked> Run today's pose model on the training image</label>
       </div>
+      <!-- Fix B step 4 "Teacher and student" (main.js setView): takes the left image's place, like Fix A's card. -->
+      <div class="train-card" id="trainCardB" hidden>
+        <div class="train-head">
+          <h3>What each piece adds</h3>
+        </div>
+        <div class="ctl"><label for="bStage">Pieces added <output id="bStageOut">all 3</output></label><input type="range" id="bStage" min="0" max="3" value="3"></div>
+        <div class="chart" aria-label="Chart of the paper's Table 2: pose accuracy on real blurry images as each piece is added">
+          <svg id="stagesB" viewBox="0 0 320 130" role="img"></svg>
+        </div>
+        <p class="hint">The paper's Table 2: pose accuracy (mAP) on real blurry images, higher is better. Dashed: trained with hand labels on blurry images.</p>
+        <div class="conf" aria-live="polite">
+          <div><span>Arms, sharp frame</span><b id="confSharpB">–</b></div>
+          <div><span>Arms, training image</span><b id="confBlurB">–</b></div>
+        </div>
+        <label class="check"><input type="checkbox" id="poseOnB" checked> Run today's pose model on the training image</label>
+      </div>
       <figure id="fig2" hidden>
         <canvas id="v2" width="640" height="480"></canvas>
         <span class="tag" id="tag2" hidden></span>
@@ -170,6 +186,12 @@
         <button class="btn quiet small" id="barBack" aria-label="Previous step"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
         <span id="barLabel" aria-live="polite">Step 1 of 4 · What moved?</span>
         <button class="btn tonal small" id="barNext" aria-label="Next step"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <!-- Fix B only (ui.js): the same step bar for Fix B's walk-through -->
+      <div class="walk-bar" id="walkBarB" hidden>
+        <button class="btn quiet small" id="barBackB" aria-label="Previous step"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+        <span id="barLabelB" aria-live="polite">Step 1 of 4 · What fires?</span>
+        <button class="btn tonal small" id="barNextB" aria-label="Next step"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
       </div>
       <!-- pitcher clip only (main.js): land on the release reliably when presenting -->
       <div class="clip-tools" id="clipTools" hidden>
@@ -269,27 +291,61 @@
     <div data-panel="event" hidden>
       <h2>Fix B: let an event camera say how things moved</h2>
       <p class="cite">Kim, Cho &amp; Yoon, arXiv 2025</p>
-      <p>An event camera doesn't take frames. Each pixel fires the instant its brightness changes, thousands of times a second, so it never blurs. The paper uses those events to work out how every pixel moved, then smears the sharp image along that motion.</p>
+      <p>Record an event camera beside the video camera. It never blurs, so it can say how every pixel moved. Use that motion to blur sharp, labeled images, then teach a model on real blurry footage without labeling any of it. Freeze a frame mid-swing, then step through how it works.</p>
+      <div class="actions">
+        <button class="btn accent" id="tourBtnB"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="tourBtnLabelB">Play the guided tour</span></button>
+        <button class="btn quiet toggle" id="voiceBtnB" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg><span id="voiceBtnLabelB">Voice on</span></button>
+      </div>
+      <p class="hint">About 3 minutes, spoken and captioned. It freezes a fast moment from your camera or video, then explains each step using that frame's own events.</p>
+      <!-- Walk-through: each step changes what the two canvases show (fixB.js renderEvent).
+           Controls inside [data-from="n"] appear from step n on, so step 4 shows them all. -->
+      <ol class="walk" id="walkB" aria-label="How Fix B works, step by step">
+        <li><button data-step="1" aria-pressed="true"><span>1</span>What fires?</button></li>
+        <li><button data-step="2" aria-pressed="false"><span>2</span>How did it move?</button></li>
+        <li><button data-step="3" aria-pressed="false"><span>3</span>Warp and average</button></li>
+        <li><button data-step="4" aria-pressed="false"><span>4</span>Teacher and student</button></li>
+      </ol>
+      <div class="say" id="walkSayB" aria-live="polite">
+        <!-- each [data-line] paragraph's text comes from js/tour-lines.js, which is also what the voice reads -->
+        <div data-step="1">
+          <p data-line="walkB1"></p>
+          <p class="hint">Real event cameras report each change within microseconds, so they never blur. Your webcam isn't one, so this page fires events from the change in log brightness between frames, the way simulators such as ESIM do.</p>
+        </div>
+        <div data-step="2" hidden>
+          <p data-line="walkB2"></p>
+          <p class="hint">The yellow arrows here come from a lighter stand-in: block matching, only in regions where events fired.</p>
+        </div>
+        <div data-step="3" hidden>
+          <p data-line="walkB3a"></p>
+          <p data-line="walkB3b"></p>
+          <p class="hint">The paper then runs a blur translation network that smooths the stepped copies into a continuous blur. This page skips that part.</p>
+        </div>
+        <div data-step="4" hidden>
+          <p data-line="walkB4a"></p>
+          <p data-line="walkB4b"></p>
+          <p class="hint">After training, the student can even drop the events: from images alone it scored 46.0, where a tracker trained only on sharp images scored 28.6 (Table 7).</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn quiet" id="walkBackB"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
+        <button class="btn tonal" id="walkNextB">Next<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button>
+      </div>
+      <p class="hint">Presenting? Press → and ← to step through, and space to freeze.</p>
       <div class="ctl"><label for="evThr">Event threshold <output id="evThrOut">0.15</output></label><input type="range" id="evThr" min="0.05" max="0.5" step="0.01" value="0.15">
         <div class="hint">How big a brightness change (in log units) fires an event. Lower means more events and more noise.</div></div>
-      <div class="ctl"><label for="bSteps">Warped copies averaged <output id="bStepsOut">11</output></label><input type="range" id="bSteps" min="1" max="5" value="5">
-        <div class="hint">The paper splits the exposure into 2N + 1 moments (N = 5, so 11 copies).</div></div>
-      <div class="ctl"><label for="bStrength">Exposure length <output id="bStrengthOut">1.0×</output></label><input type="range" id="bStrength" min="0.25" max="2.5" step="0.05" value="1">
-        <div class="hint">1× smears each region by the distance it moved between two frames.</div></div>
-      <label class="check"><input type="checkbox" id="showFlow" checked> Show motion arrows from events</label>
-      <label class="check"><input type="checkbox" id="poseOnB" checked> Run the pose model on the blurred image</label>
-      <p class="stat">Events this frame: <b id="evCount">0</b> · Moving regions: <b id="evCells">0</b></p>
-      <div class="actions">
-        <button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button>
-        <button class="btn quiet" id="paperBtnB">Use the paper's settings</button>
+      <div class="rate"><span>Simulated events per second</span><b id="evRate">0</b></div>
+      <p class="concepts-link"><a href="#conceptsB">Core concepts: tracking, neural networks, detection and robust estimation ↓</a></p>
+      <div data-from="2">
+        <label class="check"><input type="checkbox" id="showFlow" checked> Show motion arrows from events</label>
       </div>
-      <ol class="how">
-        <li>Record events alongside the normal camera.</li>
-        <li>Estimate per-pixel motion from the events.</li>
-        <li>Warp the sharp image along that motion to 11 moments in the exposure, then average them, skipping holes.</li>
-        <li>Train a teacher on these fake-blur images, then let it pseudo-label real blurry footage for a student. No labels on blurry images are needed.</li>
-      </ol>
-      <p class="note">Your webcam isn't an event camera, so this page simulates one from the change in log brightness between frames. Real event cameras fire with microsecond timing.</p>
+      <div data-from="3">
+        <div class="ctl"><label for="bSteps">Warped copies averaged <output id="bStepsOut">11</output></label><input type="range" id="bSteps" min="1" max="5" value="5">
+          <div class="hint">The paper measures motion at 2N moments plus the sharp photo itself (N = 5, so 11 copies).</div></div>
+        <div class="ctl"><label for="bStrength">Exposure length <output id="bStrengthOut">1.0×</output></label><input type="range" id="bStrength" min="0.25" max="2.5" step="0.05" value="1">
+          <div class="hint">1× smears each region by the distance it moved between two frames.</div></div>
+        <div class="actions"><button class="btn quiet" id="paperBtnB">Use the paper's settings</button></div>
+      </div>
     </div>
 
     <!-- STEP 4: COMPARE -->
@@ -374,6 +430,66 @@
       </table>
       <p class="math" id="jointMath" aria-live="polite"></p>
       <p class="hint"><b>On this page:</b> the "lite" model, running in your browser. The arm confidence in "Break the tracker", and "Arms tracked" in "Compare", are averages of these scores.</p>
+    </article>
+  </div>
+</section>
+
+<!-- Fix B core concepts (conceptsB.js): four demos on the frame frozen above. Shown on the Fix B tab. -->
+<section class="concepts b waiting" id="conceptsB" hidden aria-labelledby="conceptsTitleB">
+  <header class="concepts-head">
+    <p class="kicker">Fix B · Core concepts</p>
+    <h2 id="conceptsTitleB">Four ideas behind Fix B</h2>
+    <p>Each demo works on the frame frozen above, so freeze a different moment and they update with it.</p>
+    <p class="concepts-live" id="conceptsLiveB">Freeze a frame (press Space) to explore it here.</p>
+  </header>
+  <div class="concept-grid">
+    <article class="concept">
+      <p class="concept-n">1 · Tracking</p>
+      <h3>Thirty snapshots a second</h3>
+      <p>A <b>tracker</b> follows each joint from one frame to the next, so it knows this wrist is the same wrist as before. A normal camera hands it a snapshot every 33 ms, and nothing in between. A fast wrist can jump a long way in that gap and arrive as a smear, so the tracker can't tell where it went. An <b>event camera</b> reports each change within microseconds, so the joint is never out of sight for long.</p>
+      <canvas id="trkView" width="312" height="234" role="img" aria-label="Path of the fastest wrist over the last second."></canvas>
+      <p class="math" id="trkMath" aria-live="polite"></p>
+      <p class="hint"><b>In the paper:</b> pose is estimated frame by frame. Its dataset, EHPT-XC, comes from a benchmark for event-guided pose estimation <i>and tracking</i> in extreme conditions, with a track ID for every person. <b>On this page:</b> the path is the live pose model's wrist in each frame of the last second, dashed where it was unsure. The model judges each frame on its own. In its tracking mode it carries the last pose forward and smooths it, which hid the blur: wrist confidence stayed at 0.89 on the first blurred frame, against 0.60 judged alone.</p>
+    </article>
+
+    <article class="concept">
+      <p class="concept-n">2 · Neural networks</p>
+      <h3>Two kinds of input, three networks</h3>
+      <p>A <b>neural network</b> is a stack of layers that turns numbers into numbers, with weights learned from examples. Fix B's teacher reads two kinds of input from the same moment: the photo's color channels, rich in detail but smeared by blur, and the events, which only show moving edges but never smear. Each network below reads a different mix, and each outputs heatmaps and offsets that place the joints.</p>
+      <div class="bm-pick" id="nnPick" role="group" aria-label="Network">
+        <span>Network</span>
+        <button class="btn quiet small" data-net="i" aria-pressed="false">Image</button>
+        <button class="btn quiet small" data-net="e" aria-pressed="false">Events</button>
+        <button class="btn quiet small" data-net="ie" aria-pressed="false">Both</button>
+        <button class="btn quiet small" data-net="t" aria-pressed="true">Teacher</button>
+      </div>
+      <canvas id="nnInputs" width="312" height="200" role="img" aria-label="The six inputs from this frame."></canvas>
+      <p class="math" id="nnMath" aria-live="polite"></p>
+      <p class="hint"><b>In the paper:</b> every network follows DEKR (Geng et al., CVPR 2021). The teacher runs an event network (T<sub>E</sub>) and an image + event network (T<sub>I+E</sub>), and a refinement network (T<sub>R</sub>) merges them with channel attention, also reading the size of the motion from the events (Table 4). The motion itself comes from another network trained on events alone. <b>On this page:</b> the channels are this frame's, but no network is trained; the pose model is MediaPipe, which reads the image only.</p>
+    </article>
+
+    <article class="concept">
+      <p class="concept-n">3 · Detection</p>
+      <h3>Find the peaks</h3>
+      <p>Detecting a joint means saying where it is and how sure you are. The paper's pose network works <b>bottom-up</b>: it outputs a <b>heatmap</b> for each kind of joint, whose peaks mark where joints are, and a <b>center heatmap</b>, whose peaks mark each person. From each center it reads off where that person's 14 joints are. A pose's confidence is the center's heat times the average heat at its joints (Eq. 3).</p>
+      <div class="bm-pick" id="detPick" role="group" aria-label="Image">
+        <span>Image</span>
+        <button class="btn quiet small" data-img="sharp" aria-pressed="false">Sharp frame</button>
+        <button class="btn quiet small" data-img="b" aria-pressed="true">Fix B image</button>
+      </div>
+      <canvas id="detHeat" width="312" height="234" role="img" aria-label="Keypoint heatmaps and the center peak."></canvas>
+      <p class="math" id="detMath" aria-live="polite"></p>
+      <p class="hint"><b>In the paper:</b> poses below a confidence of 0.1 are masked out of the student's training, so a wrong pseudo-label can't teach it (Eq. 3–5). <b>On this page:</b> MediaPipe works <b>top-down</b> (first the person, then the joints) and gives each joint a visibility score rather than a heatmap, so the amber blobs use that score as their peak height. The purple cross is the center, scored by the shoulders and hips.</p>
+    </article>
+
+    <article class="concept">
+      <p class="concept-n">4 · Robust estimation</p>
+      <h3>Keep only what two opinions agree on</h3>
+      <p>Pseudo-labels from a teacher are sometimes wrong, and a student trained on wrong labels learns the mistakes. <b>Robust estimation</b> means not letting a few bad points spoil the result. Fix B's <b>mutual uncertainty masking</b> scores every pose twice, once by the teacher and once by the student, and drops anything either one doubts: a pose is kept only if both scores pass the threshold, min(C, C′) ≥ th′.</p>
+      <div class="ctl"><label for="thB">Threshold th′ <output id="thBOut">0.10</output></label><input type="range" id="thB" min="0.05" max="0.5" step="0.05" value="0.1"></div>
+      <canvas id="robView" width="312" height="234" role="img" aria-label="Joints kept and masked out on the Fix B image."></canvas>
+      <p class="math" id="robMath" aria-live="polite"></p>
+      <p class="hint"><b>In the paper:</b> each network scores the other's poses with its own heatmaps (Eq. 9–11). A threshold of 0.1 worked best: 51.6 mAP, against 49.7 at 0.05 and at 0.2 (Table 6). <b>On this page:</b> the two opinions are the same model on the Fix B image and on its mirror image, flipped back. A joint is kept (blue dot) if both are sure of it and they put it within 6% of the image's width of each other; otherwise it's masked out (red ×). The white line joins the two opinions.</p>
     </article>
   </div>
 </section>

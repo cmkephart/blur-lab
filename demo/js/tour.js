@@ -1,14 +1,15 @@
-// Guided tour of Fix A, spoken and captioned. It works on whatever is playing (the camera,
-// an uploaded video or the pitcher clip): it freezes a moment of fast motion, then walks
-// through the four steps. The voice is pre-recorded (tour-lines.js, audio/tour/), so it sounds
+// Guided tours of Fix A and Fix B, spoken and captioned. Each works on whatever is playing (the
+// camera, an uploaded video or the pitcher clip): it freezes a moment of fast motion, then walks
+// through that fix's four steps. The voice is pre-recorded (tour-lines.js, audio/tour/), so it sounds
 // human and the same in every browser, offline too; this frame's own numbers appear on screen
 // beside each line. If a recording can't play it falls back to the browser's voice, and
 // captions always show, so the tour gets its message across even with no sound at all.
 import { $, $$ } from "./util.js";
 import { motionLevel, motionRaw, frameMoved, topPatches, patchInfo } from "./fixA.js";
 import { pose, armScore } from "./pose.js";
-import { setWalkA, setRange, controls } from "./ui.js";
-import { LINES, WALK } from "./tour-lines.js";
+import { eventStats } from "./fixB.js";
+import { setWalkA, setWalkB, setRange, controls } from "./ui.js";
+import { LINES, WALK, WALK_B } from "./tour-lines.js";
 
 const TRIGGER = 0.5;     // "Motion in frame" level that counts as a fast, blurry moment
 const WAIT_MS = 12000;   // freeze anyway if nothing moves that fast within this time
@@ -129,15 +130,8 @@ function spot(i, fig) {
 }
 const progress = phase => { $("#tourFill").style.width = phase / PHASES * 100 + "%"; };
 
-// ---------- the tour ----------
-async function tour(t) {
-  progress(0);
-  if (!api.isReady()) { await say("needSource", t); return; }
-  setWalkA(1);
-  await say("hook1", t);
-  await say("hook2", t);
-  await say("hook3", t);
-
+// Use the viewer's frozen frame, or freeze a fast moment (both tours).
+async function freezeMoment(t) {
   check(t); progress(1);
   if (api.isFrozen()) await say("usingYours", t);
   else if (api.isPitch()) {   // the pitcher clip's release time is known, so land exactly on it
@@ -156,6 +150,18 @@ async function tour(t) {
     await say(api.isLive() ? "swing" : "watchVideo", t);
     await say((await caught) ? "gotIt" : "gentle", t);
   }
+}
+
+// ---------- the Fix A tour ----------
+async function tourA(t) {
+  progress(0);
+  if (!api.isReady()) { await say("needSource", t); return; }
+  setWalkA(1);
+  await say("hook1", t);
+  await say("hook2", t);
+  await say("hook3", t);
+
+  await freezeMoment(t);
 
   check(t); progress(2); setWalkA(1);
   await say("s1a", t);
@@ -206,16 +212,76 @@ async function tour(t) {
 // When the viewer changes step themselves (step buttons, Back / Next, arrow keys or a clicker),
 // read that step's panel text aloud, so a live demo with the camera is narrated too. A new step
 // cuts off the previous one; Voice off, or starting the tour, silences it.
-export async function narrateStep(step = controls.stepA) {
+// which: "a" (Fix A) or "b" (Fix B).
+export async function narrateStep(which = "a") {
+  const step = which === "b" ? controls.stepB : controls.stepA;
   endVoice();
   const my = ++walkToken;
   if (!voiceOn || playing) return;
   if (synth && !voice) voice = pickVoice();
-  for (const id of WALK[step]) {
+  for (const id of (which === "b" ? WALK_B : WALK)[step]) {
     if (my !== walkToken) return;
     const ok = await playRecording(id) || (my === walkToken && await speakText(LINES[id].say || LINES[id].text));
     if (!ok) return;
   }
+}
+
+// ---------- the Fix B tour ----------
+// Tick a checkbox (and tell the page) if it isn't ticked.
+function tick(id) { const c = $("#" + id); if (!c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } }
+async function tourB(t) {
+  progress(0);
+  if (!api.isReady()) { await say("needSource", t); return; }
+  setWalkB(1);
+  await say("bHook1", t);
+  await say("bHook2", t);
+  await say("bHook3", t);
+
+  await freezeMoment(t);
+
+  check(t); progress(2); setWalkB(1);
+  const ev = eventStats();
+  await say("b1a", t);
+  await say("b1b", t, `This frame: ${ev.events.toLocaleString()} events.`);
+
+  check(t); progress(3); tick("showFlow"); setWalkB(2);
+  await say("b2a", t);
+  await say("b2b", t);
+  await say("b2c", t, `This frame: ${ev.moving} of ${ev.cells} regions moved.`);
+
+  check(t); progress(4); setWalkB(3);
+  await say("b3a", t);
+  await say("b3b", t);
+  await say("b3c", t);
+  await say("b3d", t);
+
+  check(t); progress(5); tick("poseOnB"); setRange("bStage", 0); setWalkB(4);
+  await say("b4a", t);
+  if (pose.state === "ready") {   // the same lines as Fix A's step 4, about the Fix B training image
+    if (!pose.live) await say("s4noPerson", t);
+    else {
+      const sharp = pct(armScore(pose.live)), blurred = pose.b ? pct(armScore(pose.b)) : null;
+      await say("s4c", t, `This frame: ${sharp}% sure of the arms on the sharp frame, ` + (blurred === null ? "and it loses the person on the training image." : `${blurred}% on the training image.`));
+      await say(blurred === null || sharp - blurred >= STRUGGLE ? "s4struggles" : "s4copes", t);
+    }
+  }
+  await say("b4b", t);
+  await say("b4c", t);
+  await say("b4d", t);
+  await say("b4e", t);
+  await say("b4f", t);
+  for (const n of [1, 2, 3]) { check(t); setRange("bStage", n); await wait(700, t); }
+  await say("b4g", t);
+  await say("b4h", t);
+  await say("b4i", t);
+  progress(6);
+  await say("outro", t);
+}
+
+// ---------- tour buttons ----------
+const TOURS = { a: { run: tourA, btn: "#tourBtn", label: "#tourBtnLabel" }, b: { run: tourB, btn: "#tourBtnB", label: "#tourBtnLabelB" } };
+function showTourBtn({ btn, label }, on) {
+  $(label).textContent = on ? "Stop the tour" : "Play the guided tour"; $(btn + " use").setAttribute("href", on ? "#i-stop" : "#i-play");
 }
 
 export function stopTour() {
@@ -223,32 +289,37 @@ export function stopTour() {
   token++; playing = false;
   endVoice();
   $("#tourCap").hidden = true; $("#tourSpot").hidden = true;
-  $("#tourBtnLabel").textContent = "Play the guided tour"; $("#tourBtn use").setAttribute("href", "#i-play");
+  Object.values(TOURS).forEach(x => showTourBtn(x, false));
 }
-function startTour() {
+function startTour(which) {
   const t = ++token; playing = true; recordingsOk = true; walkToken++;
   endVoice();
   if (synth) voice = pickVoice();   // re-pick each time: the connection may have changed
-  $("#tourBtnLabel").textContent = "Stop the tour"; $("#tourBtn use").setAttribute("href", "#i-stop"); $("#tourCap").hidden = false;
-  tour(t).catch(e => { if (!(e instanceof Stopped)) console.error(e); })
+  showTourBtn(TOURS[which], true); $("#tourCap").hidden = false;
+  TOURS[which].run(t).catch(e => { if (!(e instanceof Stopped)) console.error(e); })
          .finally(() => { if (t === token) stopTour(); });
 }
 
 // a: { isReady, isLive, isFrozen, setFrozen, videoTime, isPitch, playPitchToRelease, fastest, scanning, playToFastest } from main.js
-export function initTourA(a) {
+export function initTours(a) {
   api = a;
-  $$("#walkSay [data-line]").forEach(p => { p.textContent = LINES[p.dataset.line].text; });   // panel text = what the voice reads
+  $$("#walkSay [data-line], #walkSayB [data-line]").forEach(p => { p.textContent = LINES[p.dataset.line].text; });   // panel text = what the voice reads
   if (synth) { voice = pickVoice(); synth.addEventListener("voiceschanged", () => { voice = pickVoice(); }); }
-  $("#tourBtn").addEventListener("click", () => (playing ? stopTour() : startTour()));
-  $("#voiceBtn").addEventListener("click", () => {
+  for (const [which, x] of Object.entries(TOURS)) $(x.btn).addEventListener("click", () => (playing ? stopTour() : startTour(which)));
+  // One voice setting for both tabs, shown on both Voice buttons.
+  const VOICE_BTNS = [["#voiceBtn", "#voiceBtnLabel"], ["#voiceBtnB", "#voiceBtnLabelB"]];
+  for (const [btn] of VOICE_BTNS) $(btn).addEventListener("click", () => {
     voiceOn = !voiceOn; if (!voiceOn) endVoice();   // the caption stays up for its reading time
-    $("#voiceBtn").setAttribute("aria-pressed", String(voiceOn)); $("#voiceBtnLabel").textContent = voiceOn ? "Voice on" : "Voice off";
-    $("#voiceBtn use").setAttribute("href", voiceOn ? "#i-sound" : "#i-mute");
+    for (const [b, l] of VOICE_BTNS) {
+      $(b).setAttribute("aria-pressed", String(voiceOn)); $(l).textContent = voiceOn ? "Voice on" : "Voice off";
+      $(b + " use").setAttribute("href", voiceOn ? "#i-sound" : "#i-mute");
+    }
   });
   $("#tourStop").addEventListener("click", stopTour);   // the Stop button in the caption bar, beside the video
   // Anything the viewer does to take over ends the tour, so it never fights them.
   $$(".steps button, #switchSrc, #sourceBtn, #uploadBtn, #introBtn, #replayBtn, #releaseBtn").forEach(b => b.addEventListener("click", () => { stopTour(); walkToken++; endVoice(); }));
   // changing step yourself ends the tour and narrates the new step (ui.js has already set it)
-  $$("#walkA button, #walkBack, #walkNext, #barBack, #barNext").forEach(b => b.addEventListener("click", () => { stopTour(); narrateStep(); }));
+  $$("#walkA button, #walkBack, #walkNext, #barBack, #barNext").forEach(b => b.addEventListener("click", () => { stopTour(); narrateStep("a"); }));
+  $$("#walkB button, #walkBackB, #walkNextB, #barBackB, #barNextB").forEach(b => b.addEventListener("click", () => { stopTour(); narrateStep("b"); }));
   document.addEventListener("keydown", e => { if (e.key === "Escape") { stopTour(); walkToken++; endVoice(); } });
 }
