@@ -159,8 +159,15 @@ figcaption b { color: #fff; }
 .say { margin-top: 14px; }
 .panel .say p:not(.hint) { color: var(--ink); font-size: 1rem; margin-bottom: 10px; }
 
-/* pitcher clip tools under the canvases (main.js) */
-.clip-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* tools under the canvases: the Fix A step bar (ui.js) and the pitcher clip tools (main.js) */
+.stage-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.stage-tools:has(> :not([hidden])) { margin-top: 12px; }
+.walk-bar { display: flex; align-items: center; gap: 10px; color: #E7ECF2; font-weight: 650; }
+.walk-bar .btn { border-color: #E7ECF2; padding-inline: 10px; }
+.walk-bar .btn.quiet { background: transparent; color: #E7ECF2; }
+.walk-bar .btn.tonal { background: #E7ECF2; color: #0F151C; }
+.walk-bar .btn.quiet:hover { background: rgba(255, 255, 255, .12); }
+.clip-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .clip-tools .btn, .tour-cap .btn { border-color: #E7ECF2; background: #E7ECF2; color: #0F151C; }
 .clip-tools .btn.quiet, .tour-cap .btn.quiet { background: transparent; color: #E7ECF2; }
 .clip-tools .btn.quiet:hover, .tour-cap .btn.quiet:hover, .start .btn.quiet:hover, .landing .btn.quiet:hover { background: rgba(255, 255, 255, .12); }
@@ -205,6 +212,39 @@ footer { padding: 0 clamp(16px, 4vw, 48px) 32px; color: var(--muted); font-size:
 footer p { margin: 0 0 8px; }
 footer a { color: var(--signal); }
 [hidden] { display: none !important; }
+
+/* ---------- Fix A core concepts (conceptsA.js) ---------- */
+.concepts-link { margin: 4px 0 0; font-size: 0.875rem; }
+.concepts-link a { color: var(--signal); font-weight: 650; }
+.concepts { padding: 8px clamp(16px, 4vw, 48px) 32px; scroll-margin-top: 12px; }
+.concepts-head { max-width: 72ch; margin-bottom: 16px; }
+.concepts-head .kicker { margin: 0 0 6px; color: var(--a); font-size: 0.8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.concepts-head h2 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; font-stretch: 75%; }
+.concepts-head p { margin: 6px 0 0; color: var(--muted); }
+.concepts-head .concepts-live { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 0.875rem; font-weight: 650; }
+.concept-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 20px; align-items: start; transition: opacity .2s; }
+.concepts.waiting .concept-grid { opacity: .45; pointer-events: none; }
+.concept { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.concept-n { margin: 0 0 4px; color: var(--a); font-size: 0.8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.concept h3 { margin: 0 0 8px; font-size: 1.25rem; font-weight: 750; }
+.concept > p { margin: 0 0 12px; color: var(--muted); font-size: 0.9375rem; }
+.concept > p b { color: var(--ink); }
+.concept canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: #0F151C; }
+.cv-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 8px; }
+.cv-pair figure { margin: 0; }
+.cv-pair figcaption { padding: 4px 0 0; color: var(--muted); font-size: 0.8125rem; }
+.concept .math { margin: 10px 0; padding: 8px 10px; border-radius: 8px; background: var(--bg); color: var(--ink); font: 600 0.8125rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.concept .math:empty { display: none; }
+.bm-pick { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 0.875rem; font-weight: 650; }
+.bm-row { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 12px; align-items: start; margin-top: 10px; }
+.bm-row .math { margin: 0; }
+.joints { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.joints th, .joints td { padding: 5px 4px; border-top: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.joints thead th { border-top: none; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; }
+.joints tbody th { font-weight: 650; }
+.jbar { display: inline-block; width: 64px; height: 8px; margin-right: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; vertical-align: middle; }
+.jbar i { display: block; height: 100%; background: var(--signal); }
+.joints td:last-child .jbar i { background: var(--a); }
 
 /* ---------- landing (main.js): the pitch first, the camera on request ---------- */
 .landing { position: fixed; inset: 0; z-index: 101; display: grid; align-items: end; overflow: hidden; background: #05080C; color: #fff; transition: opacity .4s ease; }

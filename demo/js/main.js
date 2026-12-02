@@ -6,7 +6,8 @@ import { analyzeEvents, eventStats, resizeB, renderEvent } from "./fixB.js";
 import { renderCompare } from "./compare.js";
 import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats, initWalkA, stepWalkA } from "./ui.js";
 import { runIntro } from "./intro.js";
-import { initTourA, stopTour } from "./tour.js";
+import { initTourA, stopTour, narrateStep } from "./tour.js";
+import { renderConceptsA, initConceptsA } from "./conceptsA.js";
 
 const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.loop = true;
@@ -126,7 +127,7 @@ function watchFrames() {
 function render() {
   const [c1, c2] = views;
   if (view === "break") { c1.drawImage(frame.canvas, 0, 0); drawSkeleton(c1, pose.live); }
-  else if (view === "flow") renderFlow(c1, c2, controls);
+  else if (view === "flow") { renderFlow(c1, c2, controls); renderConceptsA(controls, frozen); }
   else if (view === "event") { renderEvent(c1, c2, controls); showEventStats(eventStats()); }
   else renderCompare(views, controls);
 }
@@ -163,6 +164,7 @@ function setView(v) {
   const L = LAYOUT[v], train = v === "flow" && controls.stepA === 4;   // Fix A step 4: the card replaces image 1
   [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i) || (train && i === 1); });
   $("#trainCard").hidden = !train;
+  $("#conceptsA").hidden = $("#walkBar").hidden = v !== "flow";
   (v === "flow" ? CAPS_A[controls.stepA - 1] : L.caps).forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
   const tag = $("#tag2"); tag.hidden = !L.tag; if (L.tag) { tag.textContent = L.tag; tag.className = "tag " + L.tag.toLowerCase(); }
   $("#canvases").classList.toggle("two", L.figs.length > 1);
@@ -205,10 +207,11 @@ document.addEventListener("keydown", e => {
   }
   // Fix A walk-through: arrow keys anywhere else, or a presentation clicker (Page Up / Page Down)
   const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
-  if (step && view === "flow" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkA(step); }
+  if (step && view === "flow" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkA(step); narrateStep(); }
 });
 initUI(() => { dirty = true; });
 initWalkA(() => setView(view));
+initConceptsA(() => { dirty = true; });
 initTourA({ isReady: () => ready, isLive: () => !!stream, isFrozen: () => frozen, setFrozen, videoTime: () => video.currentTime,
   isPitch: () => pitch, playPitchToRelease: () => playTo(0, releaseAt()) });
 initShutterUI(onShutterChange);

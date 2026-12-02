@@ -45,4 +45,16 @@ export const LINES = {
   s4g: { text: "Combined with slow-motion pitching clips from the web, Fix A cut the 2D pose error by 54 percent.",
          say: "Combined with slow-motion pitching clips from the web, Fix A cut the two-D pose error by 54 percent." },
   outro: { text: "Your turn. Move the slider, or press space to catch your own moment." },
+
+  // The manual walk-through (Back / Next, the step buttons, arrow keys or a clicker): spoken when
+  // the viewer changes step themselves, so a live demo with the camera is narrated too. These are
+  // also the panel text for each step (filled in from here), so the words always match the voice.
+  walk1: { text: "This frame is compared with the one just before it. Pixels that changed glow amber and pixels that stayed put go dark, so a moving arm lights up and the background disappears." },
+  walk2: { text: "Next, the frame is cut into a 4×5 grid of 20 patches. Each patch gets a motion score: how much changed inside it. The patches are ranked and only the top few go on. Each arrow shows which way its patch moved.",
+           say: "Next, the frame is cut into a 4 by 5 grid of 20 patches. Each patch gets a motion score: how much changed inside it. The patches are ranked and only the top few go on. Each arrow shows which way its patch moved." },
+  walk3: { text: "Each chosen patch is smeared along its arrow, the way a slow shutter smears a moving arm. Everything else stays sharp, so the fake blur lands where real blur would, not over the whole picture." },
+  walk4a: { text: "Images like the one on the right become training data. The joint labels come from the sharp frame, so the pose model learns where an arm is even when it's a smear." },
+  walk4b: { text: "How much blur is enough? Move the slider in the card on the left: in the paper's Table 2, 2 filters gave the lowest pose loss, and 3 or more did worse than no blur at all." },
 };
+// Which lines the manual walk-through speaks for each step.
+export const WALK = { 1: ["walk1"], 2: ["walk2"], 3: ["walk3"], 4: ["walk4a", "walk4b"] };

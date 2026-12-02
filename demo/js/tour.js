@@ -7,8 +7,8 @@
 import { $, $$ } from "./util.js";
 import { motionLevel, motionRaw, frameMoved, topPatches, patchInfo } from "./fixA.js";
 import { pose, armScore } from "./pose.js";
-import { setWalkA, setRange } from "./ui.js";
-import { LINES } from "./tour-lines.js";
+import { setWalkA, setRange, controls } from "./ui.js";
+import { LINES, WALK } from "./tour-lines.js";
 
 const TRIGGER = 0.5;     // "Motion in frame" level that counts as a fast, blurry moment
 const WAIT_MS = 12000;   // freeze anyway if nothing moves that fast within this time
@@ -30,6 +30,7 @@ const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
 let api, token = 0, playing = false, voiceOn = true, voice = null, recordingsOk = true;
 let utterance = null;         // held so Chrome can't garbage-collect it mid-line (it would never fire "end")
 let endVoice = () => {};      // resolves the line that's speaking right now, as not finished
+let walkToken = 0;            // the manual walk-through's narration, like token for the tour
 
 class Stopped extends Error {}
 const check = t => { if (t !== token) throw new Stopped(); };
@@ -187,6 +188,22 @@ async function tour(t) {
   await say("outro", t);
 }
 
+// ---------- the manual walk-through's voice ----------
+// When the viewer changes step themselves (step buttons, Back / Next, arrow keys or a clicker),
+// read that step's panel text aloud, so a live demo with the camera is narrated too. A new step
+// cuts off the previous one; Voice off, or starting the tour, silences it.
+export async function narrateStep(step = controls.stepA) {
+  endVoice();
+  const my = ++walkToken;
+  if (!voiceOn || playing) return;
+  if (synth && !voice) voice = pickVoice();
+  for (const id of WALK[step]) {
+    if (my !== walkToken) return;
+    const ok = await playRecording(id) || (my === walkToken && await speakText(LINES[id].say || LINES[id].text));
+    if (!ok) return;
+  }
+}
+
 export function stopTour() {
   if (!playing) return;
   token++; playing = false;
@@ -195,7 +212,7 @@ export function stopTour() {
   $("#tourBtnLabel").textContent = "Play the guided tour"; $("#tourBtn use").setAttribute("href", "#i-play");
 }
 function startTour() {
-  const t = ++token; playing = true; recordingsOk = true;
+  const t = ++token; playing = true; recordingsOk = true; walkToken++;
   endVoice();
   if (synth) voice = pickVoice();   // re-pick each time: the connection may have changed
   $("#tourBtnLabel").textContent = "Stop the tour"; $("#tourBtn use").setAttribute("href", "#i-stop"); $("#tourCap").hidden = false;
@@ -206,6 +223,7 @@ function startTour() {
 // a: { isReady, isLive, isFrozen, setFrozen, videoTime, isPitch, playPitchToRelease } from main.js
 export function initTourA(a) {
   api = a;
+  $$("#walkSay [data-line]").forEach(p => { p.textContent = LINES[p.dataset.line].text; });   // panel text = what the voice reads
   if (synth) { voice = pickVoice(); synth.addEventListener("voiceschanged", () => { voice = pickVoice(); }); }
   $("#tourBtn").addEventListener("click", () => (playing ? stopTour() : startTour()));
   $("#voiceBtn").addEventListener("click", () => {
@@ -215,6 +233,8 @@ export function initTourA(a) {
   });
   $("#tourStop").addEventListener("click", stopTour);   // the Stop button in the caption bar, beside the video
   // Anything the viewer does to take over ends the tour, so it never fights them.
-  $$(".steps button, #walkA button, #walkBack, #walkNext, #switchSrc, #sourceBtn, #uploadBtn, #introBtn, #replayBtn, #releaseBtn").forEach(b => b.addEventListener("click", stopTour));
-  document.addEventListener("keydown", e => { if (e.key === "Escape") stopTour(); });
+  $$(".steps button, #switchSrc, #sourceBtn, #uploadBtn, #introBtn, #replayBtn, #releaseBtn").forEach(b => b.addEventListener("click", () => { stopTour(); walkToken++; endVoice(); }));
+  // changing step yourself ends the tour and narrates the new step (ui.js has already set it)
+  $$("#walkA button, #walkBack, #walkNext, #barBack, #barNext").forEach(b => b.addEventListener("click", () => { stopTour(); narrateStep(); }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { stopTour(); walkToken++; endVoice(); } });
 }

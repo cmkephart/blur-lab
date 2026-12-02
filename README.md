@@ -50,6 +50,18 @@ It runs with no internet connection: the MediaPipe library, the pose model and t
 
 **Step 4 "Train on it":** the Table 2 chart, the blur-filters slider, and the pose model's arm confidence on the sharp frame and the training image take the left image's place. Everything sits next to the training image without scrolling.
 
+**Manual walk-through, for live demos:**
+- **Moving between steps:** a step bar under the video (‹ Step 2 of 4 · Rank the patches ›), the panel's steps, the → / ← keys and a clicker's Page Up / Page Down all move between steps.
+- **Narration:** each step's panel text is spoken in the same recorded voice when you change step (lines `walk1`–`walk4b` in `tour-lines.js`). **Voice off** silences it.
+- **Sources:** it works the same on the camera, an uploaded video or the pitcher clip.
+
+**Fix A core concepts (`demo/js/conceptsA.js`):** a section below the lab on the Fix A tab. Three demos run on the frozen frame:
+1. **Motion blur is a convolution:** a magnified piece of the moving edge, a line kernel you can lengthen and turn, the blurred result, and the arithmetic for any pixel you click.
+2. **Optical flow by block matching:** the mismatch for every shift of patch #1, #2 or #3, the best shift, and a note when the direction is uncertain.
+3. **MediaPipe Pose as a neural network:** the visibility score for each arm joint on the sharp frame and on the training image, and the biggest drop.
+
+The section follows the paper's Section 3.1 (Eq. 2–3, Table 3), and is honest about where this page uses block matching instead of the GMA network.
+
 **Fix B (`analyzeEvents`, `buildBlurB`)**
 1. **Simulated events:** at 160 px wide, a pixel fires an event each time its log brightness moves more than the threshold *C* away from its level at its last event. This is the standard event-camera model used by simulators such as ESIM.
 2. **Motion from events:** the image is split into 8×8 blocks. Only blocks with at least 4 events are treated as moving, and block matching gives their motion. Motion is interpolated between blocks to get a value for every pixel.
@@ -73,6 +85,6 @@ demo/index.html  the whole site: HTML, CSS and JavaScript in one file
 
 ## Credits
 
-Pose tracking: Google MediaPipe Tasks Vision 0.10.14 and the Pose Landmarker (lite) model, Apache-2.0, served from `demo/vendor`. Font: Archivo (SIL Open Font License), from Google Fonts, served from `demo/vendor`.
+Pose tracking: Google MediaPipe Tasks Vision 0.10.14 and the Pose Landmarker (lite) model, Apache-2.0, served from `demo/vendor`. Font: Archivo (SIL Open Font License), from Google Fonts, served from `demo/vendor`. Button icons: Bootstrap Icons 1.13.2 (MIT), inlined in `index.html`; license in `demo/vendor/bootstrap-icons/LICENSE`.
 
 Pitcher clip (`demo/sample.mp4`): "Matt Belisle of the St.Louis Cardinals 2015" by Johnmaxmena2, via Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Matt_Belisle_of_the_St.Louis_Cardinals_2015.webm), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Trimmed to 15.0–19.5 s and re-encoded to H.264; the trimmed clip is shared under the same license.

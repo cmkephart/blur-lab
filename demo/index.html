@@ -8,20 +8,22 @@
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
-<!-- Button icons: <svg class="icon"><use href="#i-…"/></svg> -->
+<!-- Button icons: <svg class="icon"><use href="#i-…"/></svg>. Shapes from Bootstrap Icons 1.13.2 (MIT, https://icons.getbootstrap.com),
+     named in the comment after each symbol; license in vendor/bootstrap-icons/LICENSE. The line icons get a
+     0.5 outline so their weight matches the bold button text. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
-  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
-  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/></symbol>
-  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.05-4.95M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5.5 5.5v13l9-6.5z" fill="currentColor"/><rect x="16" y="5.5" width="2.8" height="13" rx="1" fill="currentColor"/></symbol>
-  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2l1.4-2h5.8l1.4 2h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
-  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5v-11M7.5 9 12 4.5 16.5 9M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4.5 9.5H8l4.5-4v13L8 14.5H4.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
-  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4.5 9.5H8l4.5-4v13L8 14.5H4.5z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path fill="currentColor" d="m11.596 8.697-6.363 3.692c-.54.313-1.233-.066-1.233-.697V4.308c0-.63.692-1.01 1.233-.696l6.363 3.692a.802.802 0 0 1 0 1.393"/></symbol><!-- bi-play-fill -->
+  <symbol id="i-stop" viewBox="0 0 16 16"><path fill="currentColor" d="M5 3.5h6A1.5 1.5 0 0 1 12.5 5v6a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 11V5A1.5 1.5 0 0 1 5 3.5"/></symbol><!-- bi-stop-fill -->
+  <symbol id="i-pause" viewBox="0 0 16 16"><path fill="currentColor" d="M5.5 3.5A1.5 1.5 0 0 1 7 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5m5 0A1.5 1.5 0 0 1 12 5v6a1.5 1.5 0 0 1-3 0V5a1.5 1.5 0 0 1 1.5-1.5"/></symbol><!-- bi-pause-fill -->
+  <symbol id="i-replay" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2z"/><path fill="currentColor" d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466"/></symbol><!-- bi-arrow-counterclockwise -->
+  <symbol id="i-skip" viewBox="0 0 16 16"><path fill="currentColor" d="M12.5 4a.5.5 0 0 0-1 0v3.248L5.233 3.612C4.693 3.3 4 3.678 4 4.308v7.384c0 .63.692 1.01 1.233.697L11.5 8.753V12a.5.5 0 0 0 1 0z"/></symbol><!-- bi-skip-end-fill -->
+  <symbol id="i-camera" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M0 5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 1.983 1.738l3.11-1.382A1 1 0 0 1 16 4.269v7.462a1 1 0 0 1-1.406.913l-3.111-1.382A2 2 0 0 1 9.5 13H2a2 2 0 0 1-2-2zm11.5 5.175 3.5 1.556V4.269l-3.5 1.556zM2 4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h7.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/></symbol><!-- bi-camera-video -->
+  <symbol id="i-upload" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5"/><path fill="currentColor" d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708z"/></symbol><!-- bi-upload -->
+  <symbol id="i-swap" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M1 11.5a.5.5 0 0 0 .5.5h11.793l-3.147 3.146a.5.5 0 0 0 .708.708l4-4a.5.5 0 0 0 0-.708l-4-4a.5.5 0 0 0-.708.708L13.293 11H1.5a.5.5 0 0 0-.5.5m14-7a.5.5 0 0 1-.5.5H2.707l3.147 3.146a.5.5 0 1 1-.708.708l-4-4a.5.5 0 0 1 0-.708l4-4a.5.5 0 1 1 .708.708L2.707 4H14.5a.5.5 0 0 1 .5.5"/></symbol><!-- bi-arrow-left-right -->
+  <symbol id="i-back" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/></symbol><!-- bi-chevron-left -->
+  <symbol id="i-next" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/></symbol><!-- bi-chevron-right -->
+  <symbol id="i-sound" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" d="M11.536 14.01A8.47 8.47 0 0 0 14.026 8a8.47 8.47 0 0 0-2.49-6.01l-.708.707A7.48 7.48 0 0 1 13.025 8c0 2.071-.84 3.946-2.197 5.303z"/><path fill="currentColor" d="M10.121 12.596A6.48 6.48 0 0 0 12.025 8a6.48 6.48 0 0 0-1.904-4.596l-.707.707A5.48 5.48 0 0 1 11.025 8a5.48 5.48 0 0 1-1.61 3.89z"/><path fill="currentColor" d="M8.707 11.182A4.5 4.5 0 0 0 10.025 8a4.5 4.5 0 0 0-1.318-3.182L8 5.525A3.5 3.5 0 0 1 9.025 8 3.5 3.5 0 0 1 8 10.475zM6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06"/></symbol><!-- bi-volume-up-fill -->
+  <symbol id="i-mute" viewBox="0 0 16 16" stroke="currentColor" stroke-width=".5" stroke-linejoin="round"><path fill="currentColor" d="M6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06m7.137 2.096a.5.5 0 0 1 0 .708L12.207 8l1.647 1.646a.5.5 0 0 1-.708.708L11.5 8.707l-1.646 1.647a.5.5 0 0 1-.708-.708L10.793 8 9.146 6.354a.5.5 0 1 1 .708-.708L11.5 7.293l1.646-1.647a.5.5 0 0 1 .708 0"/></symbol><!-- bi-volume-mute-fill -->
 </svg>
 
 <!-- Landing (main.js): the pitch first, the camera only on request. "Use my camera" opens the intro below. -->
@@ -148,10 +150,18 @@
         <figcaption id="cap4"></figcaption>
       </figure>
     </div>
-    <!-- pitcher clip only (main.js): land on the release reliably when presenting -->
-    <div class="clip-tools" id="clipTools" hidden>
-      <button class="btn small" id="releaseBtn"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Jump to release</button>
-      <button class="btn quiet small" id="replayBtn"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay pitch</button>
+    <div class="stage-tools">
+      <!-- Fix A only (ui.js): step through the walk-through from under the video, no scrolling -->
+      <div class="walk-bar" id="walkBar" hidden>
+        <button class="btn quiet small" id="barBack" aria-label="Previous step"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+        <span id="barLabel" aria-live="polite">Step 1 of 4 · What moved?</span>
+        <button class="btn tonal small" id="barNext" aria-label="Next step"><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+      </div>
+      <!-- pitcher clip only (main.js): land on the release reliably when presenting -->
+      <div class="clip-tools" id="clipTools" hidden>
+        <button class="btn small" id="releaseBtn"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Jump to release</button>
+        <button class="btn quiet small" id="replayBtn"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay pitch</button>
+      </div>
     </div>
     <!-- guided tour (tour.js): captions for the voice-over, this frame's numbers, and a ring on the patch being discussed -->
     <div class="tour-cap" id="tourCap" hidden>
@@ -202,21 +212,22 @@
         <li><button data-step="4" aria-pressed="false"><span>4</span>Train on it</button></li>
       </ol>
       <div class="say" id="walkSay" aria-live="polite">
+        <!-- each [data-line] paragraph's text comes from js/tour-lines.js, which is also what the voice reads -->
         <div data-step="1">
-          <p>This frame is compared with the one just before it. Pixels that changed glow amber and pixels that stayed put go dark, so your swinging arm lights up and the wall disappears.</p>
+          <p data-line="walk1"></p>
           <p class="hint">The paper does this with GMA, an optical flow network that also gives every pixel a direction. This page uses a lighter stand-in: frame differences plus block matching.</p>
         </div>
         <div data-step="2" hidden>
-          <p>Next, the frame is cut into a 4×5 grid of 20 patches. Each patch gets a motion score: how much changed inside it. The patches are ranked and only the top few go on. Each arrow shows which way its patch moved.</p>
+          <p data-line="walk2"></p>
           <p class="hint">Try the Patches to blur slider below. The paper's best setting is 3.</p>
         </div>
         <div data-step="3" hidden>
-          <p>Each chosen patch is smeared along its arrow, the way a slow shutter smears a moving arm. Everything else stays sharp, so the fake blur lands where real blur would, not over the whole picture.</p>
+          <p data-line="walk3"></p>
           <p class="hint">Blurring the whole frame would smear the still background too, which never happens when only the arm moves.</p>
         </div>
         <div data-step="4" hidden>
-          <p>Images like the one on the right become training data. The joint labels come from the sharp frame, so the pose model learns where an arm is even when it's a smear.</p>
-          <p>How much blur is enough? Move the slider in the card beside the image: in the paper's Table 2, 2 filters gave the lowest pose loss, and 3 or more did worse than no blur at all.</p>
+          <p data-line="walk4a"></p>
+          <p data-line="walk4b"></p>
           <p class="hint">The skeleton on the right comes from an off-the-shelf model that never trained on blur. When it slips, that's a hard training example, which is exactly what Fix A wants to create.</p>
         </div>
       </div>
@@ -226,6 +237,7 @@
         <button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button>
       </div>
       <p class="hint">Presenting? Press → and ← to step through, and space to freeze.</p>
+      <p class="concepts-link"><a href="#conceptsA">Core concepts: blur, optical flow and the pose network ↓</a></p>
       <div data-from="2">
         <div class="ctl"><label for="nPatch">Patches to blur <output id="nPatchOut">3</output></label><input type="range" id="nPatch" min="1" max="10" value="3"></div>
         <label class="check"><input type="checkbox" id="showHeat" checked> Show motion heatmap</label>
@@ -296,6 +308,61 @@
     </div>
   </aside>
 </main>
+
+<!-- Fix A core concepts (conceptsA.js): three demos on the frame frozen above. Shown on the Fix A tab. -->
+<section class="concepts" id="conceptsA" hidden aria-labelledby="conceptsTitle">
+  <header class="concepts-head">
+    <p class="kicker">Fix A · Core concepts</p>
+    <h2 id="conceptsTitle">Three ideas behind Fix A</h2>
+    <p>Each demo works on the frame frozen above, so freeze a different moment and they update with it.</p>
+    <p class="concepts-live" id="conceptsLive">Freeze a frame (press Space) to explore it here.</p>
+  </header>
+  <div class="concept-grid">
+    <article class="concept">
+      <p class="concept-n">1 · Blur</p>
+      <h3>Motion blur is a convolution</h3>
+      <p>While the shutter is open, a moving arm slides across the sensor, so each pixel records an average of everything that passed over it. Copying that is a <b>convolution</b>: every pixel is replaced by a weighted average of its neighbors, chosen by a small pattern called a <b>kernel</b>. For motion blur the kernel is a line along the motion, with equal weights that add up to 1.</p>
+      <div class="cv-pair">
+        <figure><canvas id="cvSharp" width="217" height="217" tabindex="0" aria-label="Magnified piece of the frozen frame. Click a pixel, or use the arrow keys, to see its kernel."></canvas><figcaption>Sharp frame: click a pixel</figcaption></figure>
+        <figure><canvas id="cvBlur" width="217" height="217" aria-hidden="true"></canvas><figcaption>After the kernel</figcaption></figure>
+      </div>
+      <div class="ctl"><label for="kLen">Kernel length <output id="kLenOut">9 px</output></label><input type="range" id="kLen" min="3" max="15" step="2" value="9"></div>
+      <div class="ctl"><label for="kAng">Kernel angle <output id="kAngOut">0°</output></label><input type="range" id="kAng" min="0" max="179" value="0"></div>
+      <p class="math" id="kMath" aria-live="polite"></p>
+      <p class="hint"><b>In the paper:</b> an oriented kernel set by a rotation angle and a scale, divided by its own sum so the patch keeps its brightness (Eq. 2 and 3). The angle starts at patch #1's direction of motion. The kernel here is shorter than step 3's 24 px, so you can see every pixel.</p>
+    </article>
+
+    <article class="concept">
+      <p class="concept-n">2 · Optical flow</p>
+      <h3>Where did each pixel go?</h3>
+      <p>Optical flow gives every pixel an arrow: how far, and which way, it moved since the last frame. The paper gets it from <b>GMA</b>, a neural network, and blurs the patches with the most flow, along its direction. This page uses the classic shortcut, <b>block matching</b>: slide a patch from this frame over the previous one, and keep the shift where the pixels differ least.</p>
+      <div class="bm-pick" id="bmPick" role="group" aria-label="Patch to match">
+        <span>Patch</span>
+        <button class="btn quiet small" data-rank="0" aria-pressed="true">#1</button>
+        <button class="btn quiet small" data-rank="1" aria-pressed="false">#2</button>
+        <button class="btn quiet small" data-rank="2" aria-pressed="false">#3</button>
+      </div>
+      <canvas id="bmPatch" width="312" height="110" aria-label="The patch now, the same place in the frame before, and the frame before shifted by the best match"></canvas>
+      <div class="bm-row">
+        <canvas id="bmCost" width="210" height="210" aria-label="Mismatch for every shift. Darker is a better match. The ring marks the best shift, the blue dot no shift."></canvas>
+        <p class="math" id="bmMath" aria-live="polite"></p>
+      </div>
+      <p class="hint"><b>On this page:</b> 80×60 pixel frames and shifts of up to 3 pixels each way. Patches are ranked by how much they changed, and block matching gives only the direction. <b>In the paper:</b> GMA (Jiang et al., ICCV 2021) gives every pixel its motion, and the patches with the largest total flow are blurred.</p>
+    </article>
+
+    <article class="concept">
+      <p class="concept-n">3 · The pose network</p>
+      <h3>MediaPipe Pose is a neural network</h3>
+      <p>The tracker is Google's MediaPipe Pose (BlazePose). One network finds the person; a second places <b>33 body landmarks</b> and gives each a <b>visibility score</b> from 0 to 1. Its weights were learned from labeled photos, and it wasn't trained to cope with motion blur, so a smeared arm looks unfamiliar and its scores drop. Fix A trains its pose model on blurred images so it learns to keep track. This page doesn't retrain; it shows the untrained reaction.</p>
+      <table class="joints">
+        <thead><tr><th></th><th>Sharp frame</th><th>Training image</th></tr></thead>
+        <tbody id="jointRows"></tbody>
+      </table>
+      <p class="math" id="jointMath" aria-live="polite"></p>
+      <p class="hint"><b>On this page:</b> the "lite" model, running in your browser. The arm confidence in "Break the tracker", and "Arms tracked" in "Compare", are averages of these scores.</p>
+    </article>
+  </div>
+</section>
 
 <footer>
   <p><b>Fix A:</b> Bright, Chen and Zelek, <a href="https://arxiv.org/abs/2309.01010">“Mitigating Motion Blur for Robust 3D Baseball Player Pose Modeling for Pitch Analysis”</a> (MMSports ’23). <b>Fix B:</b> Kim, Cho and Yoon, <a href="https://arxiv.org/abs/2507.22438">“From Sharp to Blur: Unsupervised Domain Adaptation for 2D Human Pose Estimation Under Extreme Motion Blur Using Event Cameras”</a> (arXiv 2025).</p>
