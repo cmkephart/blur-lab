@@ -1,9 +1,11 @@
 // MediaPipe setup, the three Pose Landmarker instances, and the "Arms tracked" score.
-import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+// MediaPipe Tasks Vision 0.10.14 and the model are served from demo/vendor (see its README),
+// so the demo runs with no internet connection.
+import { PoseLandmarker, FilesetResolver } from "../vendor/mediapipe/vision_bundle.mjs";
 import { frame } from "./util.js";
 
-const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
-const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const WASM = new URL("../vendor/mediapipe/wasm", import.meta.url).href;
+const MODEL = new URL("../vendor/mediapipe/pose_landmarker_lite.task", import.meta.url).href;
 
 // state: "idle" | "loading" | "ready" | "failed". live / a / b hold the latest landmarks per stream.
 export const pose = { state: "idle", live: null, a: null, b: null };

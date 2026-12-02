@@ -1,11 +1,12 @@
 // Startup: the intro, camera/video input, the main loop, step navigation, and freeze on space.
 import { $, $$, frame, setFrameSize, drawMirrored, shutter, FrameAverager } from "./util.js";
 import { pose, loadPose, detect, drawSkeleton } from "./pose.js";
-import { analyzeMotion, motionLevel, resizeA, renderFlow } from "./fixA.js";
+import { analyzeMotion, motionLevel, frameMoved, resizeA, renderFlow } from "./fixA.js";
 import { analyzeEvents, eventStats, resizeB, renderEvent } from "./fixB.js";
 import { renderCompare } from "./compare.js";
-import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats } from "./ui.js";
+import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPoseState, showEventStats, initWalkA, stepWalkA } from "./ui.js";
 import { runIntro } from "./intro.js";
+import { initTourA, stopTour } from "./tour.js";
 
 const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.loop = true;
@@ -15,6 +16,7 @@ const views = [1, 2, 3, 4].map(i => $("#v" + i).getContext("2d"));
 let mirror = false, ready = false, frozen = false, view = "break", dirty = true;
 let stream = null, objectUrl = null, lastVideoTime = -1;
 let introOpen = false, sourceGen = 0;   // sourceGen counts source changes
+let pitch = false, stopAt = null;       // pitcher clip playing; time (s) to freeze at, if any
 const averager = new FrameAverager();
 
 // ---------- sizing ----------
@@ -35,6 +37,7 @@ function stopSource() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
   video.pause(); video.removeAttribute("src"); video.srcObject = null; ready = false;
+  pitch = false; stopAt = null; $("#clipTools").hidden = true;
 }
 async function useStream(s) {
   stopSource(); stream = s; video.srcObject = s; mirror = true;
@@ -63,6 +66,27 @@ function onSourceReady(label) {
   ready = true; lastVideoTime = -1; setFrozen(false); startPose();
 }
 function showStartError(msg) { const e = $("#startErr"); e.textContent = msg; e.hidden = false; }
+
+// ---------- pitcher clip: replay, and jump to the release ----------
+// The sample button's data-release is the time (s) in sample.mp4 where the arm blurs at release.
+// The clip repeats most frames during the throw (shot at about 15 fps, stored at 29.97), so a
+// freeze waits for a new frame: a repeat would show no motion at all in Fix A's step 1.
+const LEAD_S = 0.5;         // play into the release from this far back, so the tracker is mid-track
+const releaseAt = () => +$("#sampleBtn").dataset.release;
+function playTo(from, to) { stopAt = to; video.currentTime = Math.max(0, from); setFrozen(false); }
+const replayPitch = () => { stopAt = null; video.currentTime = 0; setFrozen(false); };
+const jumpToRelease = () => playTo(releaseAt() - LEAD_S, releaseAt());
+// toRelease: play from the start and stop at the release (the landing's "Play the pitch").
+async function startPitch(toRelease) {
+  await startUrl("sample.mp4", "Pitcher clip", false);
+  if (!ready) return;
+  pitch = true; $("#clipTools").hidden = false;
+  if (toRelease) playTo(0, releaseAt());
+}
+function checkStop() {
+  const t = video.currentTime;
+  if (stopAt !== null && t >= stopAt && (frameMoved() || t >= stopAt + 0.25)) { stopAt = null; setFrozen(true); }
+}
 
 // ---------- main loop ----------
 // The raw camera frame is only used to build frame.canvas (in slow shutter mode, the average of
@@ -113,7 +137,7 @@ function loop() {
   if (!ready || introOpen) return;        // the intro has the screen (and the pose model)
   const fresh = hasFrameCb ? newFrame : video.currentTime !== lastVideoTime;
   if (!frozen && video.readyState >= 2 && fresh) {
-    newFrame = false; lastVideoTime = video.currentTime; capture(); frames++;
+    newFrame = false; lastVideoTime = video.currentTime; capture(); frames++; checkStop();
   }
   if (dirty) { dirty = false; render(); }
   const now = performance.now();
@@ -123,17 +147,24 @@ function loop() {
 // ---------- step navigation ----------
 const LAYOUT = {
   break:   { figs: [1], caps: ["What the robot sees, with its pose estimate in blue"] },
-  flow:    { figs: [1, 2], tag: "A", caps: ["Motion per patch: brighter means more movement", "<b>Fix A</b> training image: only the top patches are blurred"] },
+  flow:    { figs: [1, 2], tag: "A" },   // captions come from CAPS_A, one pair per walk-through step
   event:   { figs: [1, 2], tag: "B", caps: ["Simulated event camera: red got brighter, blue got darker, yellow arrows show motion", "<b>Fix B</b> training image: every moving region is smeared along its own motion"] },
   compare: { figs: [1, 2, 3, 4], caps: ["Original frame", "Simulated events", "<b>Fix A</b> training image", "<b>Fix B</b> training image"] }
 };
+const CAPS_A = [
+  ["What changed since the last frame: amber means movement", "The training image, untouched so far"],
+  ["Motion score (0–100) for each of the 20 patches, top ones ranked", "The training image, still untouched"],
+  ["The top patches, with arrows showing which way they moved", "<b>Fix A</b> training image: the top patches smeared along their motion"],
+  ["Motion per patch: brighter means more movement", "<b>Fix A</b> training image: only the top patches are blurred"],
+];
 function setView(v) {
   view = v; dirty = true;
-  $$(".steps button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  $$(".steps button").forEach(b => { b.setAttribute("aria-selected", String(b.dataset.view === v)); b.tabIndex = b.dataset.view === v ? 0 : -1; });
   $$("[data-panel]").forEach(p => { p.hidden = p.dataset.panel !== v; });
-  const L = LAYOUT[v];
-  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i); });
-  L.caps.forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
+  const L = LAYOUT[v], train = v === "flow" && controls.stepA === 4;   // Fix A step 4: the card replaces image 1
+  [1, 2, 3, 4].forEach(i => { $("#fig" + i).hidden = !L.figs.includes(i) || (train && i === 1); });
+  $("#trainCard").hidden = !train;
+  (v === "flow" ? CAPS_A[controls.stepA - 1] : L.caps).forEach((c, k) => { $("#cap" + L.figs[k]).innerHTML = c; });
   const tag = $("#tag2"); tag.hidden = !L.tag; if (L.tag) { tag.textContent = L.tag; tag.className = "tag " + L.tag.toLowerCase(); }
   $("#canvases").classList.toggle("two", L.figs.length > 1);
 }
@@ -141,27 +172,52 @@ function setView(v) {
 // ---------- freeze ----------
 function setFrozen(f) {
   frozen = f; $("#frozenBadge").hidden = !f; dirty = true;
-  $$(".freeze").forEach(b => { b.setAttribute("aria-pressed", String(f)); b.textContent = f ? "Resume (space)" : "Freeze frame (space)"; });
+  $$(".freeze").forEach(b => {
+    b.setAttribute("aria-pressed", String(f));
+    b.querySelector(".lbl").textContent = f ? "Resume" : "Freeze";
+    b.querySelector("use").setAttribute("href", f ? "#i-play" : "#i-pause");
+  });
   if (f) video.pause(); else if (ready) video.play().catch(() => {});
 }
 
 // ---------- wiring ----------
 $$(".steps button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 $("#camBtn").addEventListener("click", startCamera);
-$("#fileIn").addEventListener("change", e => { const f = e.target.files[0]; if (f) startUrl(URL.createObjectURL(f), "Video: " + f.name, true); e.target.value = ""; });
-$("#fileLabel").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } });
-$("#sampleBtn").addEventListener("click", () => startUrl("sample.mp4", "Sample clip", false));
-$("#switchSrc").addEventListener("click", () => { stopSource(); $("#canvases").hidden = true; $("#startCard").hidden = false; $("#switchSrc").hidden = true; $("#srcInfo").textContent = "No source yet"; });
+$("#fileIn").addEventListener("change", e => { const f = e.target.files[0]; if (f) { closeLanding(); startUrl(URL.createObjectURL(f), "Video: " + f.name, true); } e.target.value = ""; });
+// "Use a video file" (start card), "Upload a video" (header) and "upload a video" (landing) all open the file picker.
+$$("#fileLabel, #uploadBtn, #landingUpload").forEach(l => l.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } }));
+$("#sampleBtn").addEventListener("click", () => startPitch(false));
+$("#replayBtn").addEventListener("click", replayPitch);
+$("#releaseBtn").addEventListener("click", jumpToRelease);
+// Back to the start card (camera, video file or pitcher clip): from the panel's "Change source"
+// link, or the header's always-visible "Camera or video" button.
+const chooseSource = () => { stopSource(); $("#canvases").hidden = true; $("#startCard").hidden = false; $("#switchSrc").hidden = true; $("#srcInfo").textContent = "No source yet"; };
+$("#switchSrc").addEventListener("click", chooseSource);
+$("#sourceBtn").addEventListener("click", chooseSource);
 $$(".freeze").forEach(b => b.addEventListener("click", () => setFrozen(!frozen)));
 document.addEventListener("keydown", e => {
   if (e.code === "Space" && ready && !introOpen && !["INPUT", "SELECT", "BUTTON", "LABEL"].includes(document.activeElement.tagName)) { e.preventDefault(); setFrozen(!frozen); }
+  // Step tabs (W3C tabs pattern): with a tab focused, ← → move between tabs, Home and End jump to the ends.
+  const tabs = [...$$(".steps [role=tab]")], onTab = tabs.indexOf(document.activeElement);
+  if (onTab >= 0 && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+    e.preventDefault(); stopTour();
+    const n = tabs.length, i = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (onTab + (e.key === "ArrowRight" ? 1 : n - 1)) % n;
+    tabs[i].focus(); setView(tabs[i].dataset.view); return;
+  }
+  // Fix A walk-through: arrow keys anywhere else, or a presentation clicker (Page Up / Page Down)
+  const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
+  if (step && view === "flow" && !introOpen && !["INPUT", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); stopTour(); stepWalkA(step); }
 });
 initUI(() => { dirty = true; });
+initWalkA(() => setView(view));
+initTourA({ isReady: () => ready, isLive: () => !!stream, isFrozen: () => frozen, setFrozen, videoTime: () => video.currentTime,
+  isPitch: () => pitch, playPitchToRelease: () => playTo(0, releaseAt()) });
 initShutterUI(onShutterChange);
 $("#introBtn").addEventListener("click", showIntro);
 
-// Show "Try the sample clip" only if a sample.mp4 sits next to this page
-fetch("sample.mp4", { method: "HEAD" }).then(r => { if (r.ok) $("#sampleBtn").hidden = false; }).catch(() => {});
+// Offer the pitcher clip (start card and landing) only if a sample.mp4 sits next to this page
+fetch("sample.mp4", { method: "HEAD" }).then(r => r.ok).catch(() => false)
+  .then(ok => { $("#sampleBtn").hidden = !ok; $("#playPitchBtn").hidden = !ok; $("#landingVideo").hidden = !ok; });
 setView("break");
 requestAnimationFrame(loop);
 
@@ -180,5 +236,29 @@ async function showIntro() {
   if (sourceGen !== gen) { s.getTracks().forEach(t => t.stop()); return; }   // another source was picked meanwhile
   useStream(s).catch(() => showStartError("The camera stopped. Click Turn on camera to try again."));
 }
-startPose();   // download the model while the intro plays (the intro draws the skeleton too)
-showIntro();
+// ---------- landing: the pitch first, the camera only on request ----------
+// The first screen loops the pitcher clip and offers "Play the pitch" or "Use my camera". Nothing
+// asks for the camera until "Use my camera", which opens the intro (and its camera request).
+let landingOpen = false;
+function openLanding() {
+  const l = $("#landing"), v = $("#landingVideo");
+  landingOpen = true; $("#intro").hidden = true; l.hidden = false;
+  [...document.body.children].forEach(el => { if (el !== l && el.tagName !== "SCRIPT") el.inert = true; });
+  document.documentElement.classList.add("intro-open");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { v.pause(); v.currentTime = releaseAt(); }   // a still of the release
+  else v.play().catch(() => {});
+  $("#playPitchBtn").focus();
+}
+function closeLanding() {
+  if (!landingOpen) return;
+  landingOpen = false;
+  const l = $("#landing"); l.classList.add("leaving"); $("#landingVideo").pause();
+  [...document.body.children].forEach(el => { el.inert = false; });
+  document.documentElement.classList.remove("intro-open");
+  setTimeout(() => { l.hidden = true; }, 400);
+}
+$("#playPitchBtn").addEventListener("click", () => { closeLanding(); setView("break"); startPitch(true); });
+$("#useCamBtn").addEventListener("click", () => { closeLanding(); showIntro(); });
+
+startPose();   // download the model while the landing shows (the intro draws the skeleton too)
+openLanding();

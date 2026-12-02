@@ -18,11 +18,11 @@ The page is split into JavaScript modules, and browsers only load modules (and a
 1. Open a terminal in the `demo` folder.
 2. Run `python3 -m http.server` (on Windows, `py -m http.server` also works).
 3. Open http://localhost:8000 in Chrome, Edge or Firefox.
-4. Allow the camera when asked. The intro starts right away (see below). If you have no webcam, press **Skip** and choose **Use a video file**.
+4. The first screen offers **Play the pitch** (the built-in clip), **Use my camera** (which opens the intro and only then asks for the camera) or **upload a video**. To switch later, click **Upload a video** or **Camera or video** at the top of the page. Choosing the camera opens the intro (see below); press **Skip** to go straight to the lab.
 
-The first time you load it, it needs internet to download the pose model (about 5 MB) and the MediaPipe library. Everything runs in your browser. No video is uploaded anywhere.
+It runs with no internet connection: the MediaPipe library, the pose model and the font are in `demo/vendor` (see its README). Everything runs in your browser. No video is uploaded anywhere. Before a live demo, rehearse once with wifi off.
 
-**Optional sample clip:** put a short video named `sample.mp4` in the `demo` folder, ideally someone swinging an arm fast. A **Try the sample clip** button will then appear for visitors who don't want to use their camera.
+**Pitcher clip:** `demo/sample.mp4` is a 4.5-second clip of a pitcher throwing at normal speed, so the arm blurs at release. The file is 29.97 fps, but the phone captured about 15 distinct frames a second during the throw, so most frames appear twice. The page handles this: every freeze waits for a new frame. **Play the pitch** plays it from the start and freezes at the release. While it's the source, **Jump to release** and **Replay pitch** sit under the video, and the Fix A tour freezes at the release. The release time (3.17 s) is the `data-release` attribute of `#sampleBtn` in `index.html`; update it if you replace the clip. The clip buttons only appear while a `sample.mp4` exists.
 
 **Hosting:** the `demo` folder is a static site, published with GitHub Pages from the `main` branch (root). Any change pushed to `main` goes live at the link above within a minute or two.
 
@@ -32,7 +32,7 @@ The first time you load it, it needs internet to download the pose model (about 
 |---|---|---|
 | Intro | Swing an arm fast in front of the full-screen webcam. The pose skeleton is drawn live on top | Once the frame is both moving fast and visibly blurred, it freezes on that frame and rings the blurred hand or foot ("Blurred hand · tracker lost it" when the pose model dropped it). Then six lines fade in one at a time, three on each side of the frame so the person in the middle stays visible, each read aloud by a recorded narrator. Click **Click for narration** (upper right) once to allow the sound, because browsers block audio until you click. **Skip** (lower right) works at any time and turns into **Into Blur Lab** when the last line appears. The lab keeps using the same camera. If your swing isn't fast enough, turn on the **Not fast enough? Try the slow shutter mode!** switch. **Back to intro** in the lab header replays it |
 | 1. Break the tracker | Wave slowly, then swing an arm as fast as you can | The skeleton goes from blue to dashed red, the readout drops to "Slipping" or "Lost you", and the slip counter goes up |
-| 2. Fix A: flow patches | Press **space** mid-swing to freeze, then move the sliders | Only the top-ranked grid patches get blurred. With 3 or more stacked filters a warning appears, matching the paper's Table 2 (shown as a chart) |
+| 2. Fix A: flow patches | Press **Play the guided tour**, or press **space** mid-swing to freeze and step through 1–4 yourself (→ / ←) | The tour freezes a fast moment and explains each step aloud, with captions, using that frame's own numbers. Only the top-ranked grid patches get blurred. With 3 or more stacked filters a warning appears, matching the paper's Table 2 (shown as a chart) |
 | 3. Fix B: event camera | Freeze mid-swing and lower the event threshold | Events (red brighter, blue darker) only fire on moving edges. The blur follows each region's own motion and length |
 | Any step: slow shutter | Turn on the **Not fast enough? Try the slow shutter mode!** switch under the Blur Lab title, then set how many frames to average | Each image becomes the average of the last 3–6 frames, a 100–200 ms exposure instead of 33 ms. A fast swing turns into overlapping ghost copies of your arm, and the tracker loses it more easily: longer exposure is what causes blur |
 | 4. Compare | Freeze mid-swing | The original frame and both training images side by side, with how well the same pose model tracks the arms in each |
@@ -43,6 +43,14 @@ The first time you load it, it needs internet to download the pose model (about 
 1. Each frame is shrunk to 80×60 and compared with the previous one. This measures motion in the paper's 4×5 grid.
 2. Patches are ranked by motion, and block matching gives each patch's direction.
 3. The top *N* patches are smeared along that direction by averaging shifted copies. The paper's oriented kernel is normalized the same way, so brightness is preserved. "Blur filters stacked" repeats the blur.
+
+**Fix A guided tour (`demo/js/tour.js`, script in `demo/js/tour-lines.js`)**
+- **Voice:** a recorded voice (Kokoro-82M, `af_heart`; see `demo/audio/tour/README.md`), the same in every browser and offline. If a recording can't play, it falls back to the browser's voice. Captions always show, so the tour also works muted.
+- **Any source:** with the pitcher clip it freezes at the release. With the camera or a video it freezes just after the motion peaks, or uses a frame you froze yourself.
+- **Steps 1–4:** it walks through them while showing that frame's own numbers (patch position, score, direction, arm confidence) under each caption.
+- **Figures quoted** come from the paper's Tables 2–5 (filters, patch count, patch type, results).
+
+**Step 4 "Train on it":** the Table 2 chart, the blur-filters slider, and the pose model's arm confidence on the sharp frame and the training image take the left image's place. Everything sits next to the training image without scrolling.
 
 **Fix B (`js/fixB.js`: `analyzeEvents`, `buildBlurB`)**
 1. **Simulated events:** at 160 px wide, a pixel fires an event each time its log brightness moves more than the threshold *C* away from its level at its last event. This is the standard event-camera model used by simulators such as ESIM.
@@ -92,4 +100,6 @@ tools/
 
 ## Credits
 
-Pose tracking: Google MediaPipe Tasks Vision 0.10.14, loaded from the jsDelivr CDN. Font: Archivo, from Google Fonts. Narration voice: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 (Apache-2.0), run with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).
+Pose tracking: Google MediaPipe Tasks Vision 0.10.14 and the Pose Landmarker (lite) model, Apache-2.0, served from `demo/vendor`. Font: Archivo (SIL Open Font License), from Google Fonts, served from `demo/vendor`. Narration voice: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 (Apache-2.0), run with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx).
+
+Pitcher clip (`demo/sample.mp4`): "Matt Belisle of the St.Louis Cardinals 2015" by Johnmaxmena2, via Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Matt_Belisle_of_the_St.Louis_Cardinals_2015.webm), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Trimmed to 15.0–19.5 s and re-encoded to H.264; the trimmed clip is shared under the same license.

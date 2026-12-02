@@ -1,10 +1,13 @@
 // Panel UI: sliders and their readouts, the tracking verdict, the slip counter,
 // the Table 2 chart, and warnings.
-import { $, shutter, exposureMs } from "./util.js";
+import { $, $$, clamp, shutter, exposureMs } from "./util.js";
 import { pose, vis, LEFT, RIGHT } from "./pose.js";
+
+let walkA = 1;   // Fix A walk-through step, 1–4
 
 // ---------- current settings (read live from the sliders) ----------
 export const controls = {
+  get stepA() { return walkA; },
   get nPatch() { return +$("#nPatch").value; },
   get nPass() { return +$("#nPass").value; },
   get len() { return +$("#len").value; },
@@ -83,6 +86,30 @@ function drawAblation(sel) {
   svg.innerHTML = s;
 }
 
+// ---------- Fix A walk-through ----------
+// Each step shows one stage of Fix A on the canvases, with its narration in the panel.
+// Controls marked data-from="n" appear from step n on, so step 4 shows them all.
+let onWalk = () => {};
+export function setWalkA(n) {
+  walkA = clamp(n, 1, 4);
+  $$("#walkA [data-step]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.step === walkA)));
+  $$("#walkSay [data-step]").forEach(d => { d.hidden = +d.dataset.step !== walkA; });
+  $$('[data-panel="flow"] [data-from]').forEach(el => { el.hidden = walkA < +el.dataset.from; });
+  $("#walkBack").disabled = walkA === 1; $("#walkNext").disabled = walkA === 4;
+  onWalk();
+}
+export const stepWalkA = delta => setWalkA(walkA + delta);
+// onStep fires after every step change, so the view can update its captions and redraw.
+export function initWalkA(onStep) {
+  $$("#walkA button").forEach(b => b.addEventListener("click", () => setWalkA(+b.dataset.step)));
+  $("#walkBack").addEventListener("click", () => stepWalkA(-1));
+  $("#walkNext").addEventListener("click", () => stepWalkA(1));
+  // Mouse clicks don't move focus to these buttons, so space still freezes right after a click.
+  $$("#walkA button, #walkBack, #walkNext").forEach(b => b.addEventListener("mousedown", e => e.preventDefault()));
+  setWalkA(1);
+  onWalk = onStep;
+}
+
 // ---------- slow shutter ----------
 export const SHUTTER_OFF_LABEL = "Not fast enough? Try the slow shutter mode!";
 // Reflect the shared shutter state in the lab (button, slider, hint, badge).
@@ -103,10 +130,15 @@ export function initShutterUI(onChange) {
 }
 
 // ---------- wiring ----------
+// Set a slider and fire its input event, so its readout, the chart and the view all update.
+export const setRange = (id, v) => { const i = $("#" + id); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); };
+
 // onChange fires whenever any panel setting changes, so the view can redraw.
 export function initUI(onChange) {
-  $("aside").addEventListener("input", onChange);
-  $("aside").addEventListener("change", onChange);
+  for (const el of [$("aside"), $("#trainCard")]) {   // the panel, and Fix A's step 4 card in the stage
+    el.addEventListener("input", onChange);
+    el.addEventListener("change", onChange);
+  }
 
   const bindOut = (id, fmt, after) => { const i = $("#" + id), o = $("#" + id + "Out"); const f = () => { o.textContent = fmt(i.value); after && after(+i.value); }; i.addEventListener("input", f); f(); };
   bindOut("nPatch", v => v);
@@ -117,7 +149,6 @@ export function initUI(onChange) {
   bindOut("bStrength", v => (+v).toFixed(1) + "×");
   $("#dirMode").addEventListener("change", e => { $("#angleCtl").hidden = e.target.value !== "fixed"; });
 
-  const setRange = (id, v) => { const i = $("#" + id); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); };
   $("#paperBtn").addEventListener("click", () => { setRange("nPatch", 3); setRange("nPass", 2); });
   $("#paperBtnB").addEventListener("click", () => { setRange("bSteps", 5); setRange("bStrength", 1); });
   $("#resetBtn").addEventListener("click", () => { slips = 0; $("#slipCount").textContent = "0"; });

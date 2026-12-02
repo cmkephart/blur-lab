@@ -1,3 +1,14 @@
+/* Archivo (SIL OFL), served from vendor/fonts so the page works offline: Google Fonts' latin and latin-ext subsets */
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 400 800; font-stretch: 75% 100%; font-display: swap;
+  src: url(../vendor/fonts/archivo-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 400 800; font-stretch: 75% 100%; font-display: swap;
+  src: url(../vendor/fonts/archivo-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 :root {
   color-scheme: light;
   --bg: #E9EDF1; --surface: #FFFFFF; --ink: #16202C; --muted: #5A6675;
@@ -32,7 +43,8 @@ button, input, select { font: inherit; color: inherit; }
 .shutter-n input { width: 90px; accent-color: var(--signal); }
 .shutter-n output { color: var(--muted); min-width: 1ch; }
 .brand .shutter-hint { margin: 8px 0 0; max-width: 62ch; font-size: 0.8125rem; }
-.btn.small { padding: 6px 12px; font-size: 0.875rem; }
+.btn.small { min-height: 38px; padding: 6px 13px; gap: 6px; font-size: 0.875rem; }
+.btn.small .icon { width: 16px; height: 16px; }
 .steps { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* switch: a visually hidden checkbox covering the whole label, drawn as a track + knob */
@@ -74,11 +86,33 @@ figcaption b { color: #fff; }
 .start .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .start .err { color: #FF8F92; margin-top: 16px; max-width: 48ch; }
 
-.btn { border: 1.5px solid var(--ink); background: var(--ink); color: var(--surface); border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+/* Buttons, by emphasis (one filled main action per area): filled (default), .accent (Fix A's
+   tour), .tonal, .quiet (outlined), .text. Targets are at least 38 px tall (44 px for full-size
+   ones, Apple's minimum; WCAG 2.2 AA asks for 24). An icon leads the verb; <kbd> shows a shortcut. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  border: 1.5px solid var(--ink); background: var(--ink); color: var(--surface); border-radius: 10px;
+  padding: 9px 18px; font-weight: 650; line-height: 1.2; cursor: pointer; text-decoration: none; user-select: none;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .08s ease;
+}
+.btn:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, .16); }
+.btn:active { transform: translateY(1px) scale(.985); }
+.btn .icon { width: 18px; height: 18px; flex: none; }
+.btn kbd { padding: 2px 6px; border: 1px solid currentColor; border-radius: 5px; font: 600 0.75rem/1.2 "Archivo", system-ui, sans-serif; opacity: .65; }
 .btn.quiet { background: transparent; color: var(--ink); }
+.btn.quiet:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: none; }
+.btn.accent { border-color: #FFB52E; background: #FFB52E; color: #111; }
+.btn.accent:hover { background: #FFC457; border-color: #FFC457; }
+.btn.tonal { border-color: transparent; background: color-mix(in srgb, var(--ink) 10%, var(--surface)); color: var(--ink); }
+.btn.text { border-color: transparent; background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; padding-inline: 8px; }
+.btn.text:hover { box-shadow: none; text-decoration-thickness: 2px; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; } }
 .start .btn { border-color: #E7ECF2; background: #E7ECF2; color: #0F151C; }
 .start .btn.quiet { background: transparent; color: #E7ECF2; }
-.btn[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn[aria-pressed="true"], .btn[aria-pressed="true"]:hover { background: var(--signal); border-color: var(--signal); color: #fff; }
+/* settings like Voice on/off: the icon and label carry the state, so they stay secondary */
+.btn.toggle[aria-pressed="true"] { border-color: var(--ink); background: transparent; color: var(--ink); }
+.btn.toggle[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
 .panel h2 { margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; }
@@ -112,6 +146,51 @@ figcaption b { color: #fff; }
 .how { margin: 16px 0 0; padding: 14px 0 0 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
 .how li { margin-bottom: 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.btn:disabled { opacity: .4; cursor: default; box-shadow: none; transform: none; }
+
+/* Fix A walk-through: numbered step buttons, then the narration for the selected step */
+.walk { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.walk button {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px; padding: 6px 10px; font-weight: 600;
+}
+.walk button span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); font-size: 0.8125rem; font-weight: 700; }
+.walk button[aria-pressed="true"] { border-color: var(--a); }
+.walk button[aria-pressed="true"] span { background: var(--a); color: #111; }
+.say { margin-top: 14px; }
+.panel .say p:not(.hint) { color: var(--ink); font-size: 1rem; margin-bottom: 10px; }
+
+/* pitcher clip tools under the canvases (main.js) */
+.clip-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.clip-tools .btn, .tour-cap .btn { border-color: #E7ECF2; background: #E7ECF2; color: #0F151C; }
+.clip-tools .btn.quiet, .tour-cap .btn.quiet { background: transparent; color: #E7ECF2; }
+.clip-tools .btn.quiet:hover, .tour-cap .btn.quiet:hover, .start .btn.quiet:hover, .landing .btn.quiet:hover { background: rgba(255, 255, 255, .12); }
+
+/* Fix A step 4 card (takes image 1's place in the stage) */
+.train-card { align-self: start; padding: 12px 16px 10px; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.train-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.train-head h3 { margin: 0; font-size: 1.0625rem; font-weight: 750; }
+.train-card .ctl { margin: 8px 0 0; }
+.train-card .hint { margin: 2px 0 6px; }
+.train-card .warn { margin: 6px 0; }
+.train-card .check { margin: 6px 0 0; font-size: 0.875rem; }
+.conf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.conf div { padding: 6px 10px; border-radius: 8px; background: var(--bg); }
+.conf span { display: block; color: var(--muted); font-size: 0.75rem; font-weight: 650; }
+.conf b { font-size: 1.5rem; font-weight: 800; font-stretch: 75%; line-height: 1.1; }
+
+/* guided tour (tour.js): captions under the canvases, a progress line, a ring on one patch */
+.tour-cap { margin-top: 12px; padding: 12px 16px 14px; border-radius: 10px; background: rgba(255, 255, 255, .07); color: #fff; }
+.tour-row { display: flex; align-items: flex-start; gap: 12px; }
+.tour-row p { flex: 1; margin: 0; min-height: 2.8em; font-size: clamp(1.05rem, 1.7vw, 1.35rem); font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+.tour-data { margin: 6px 0 0; color: #FFB52E; font-size: 0.9375rem; font-weight: 650; }
+.tour-bar { height: 3px; margin-top: 10px; border-radius: 999px; background: rgba(255, 255, 255, .15); overflow: hidden; }
+.tour-bar div { height: 100%; width: 0; background: #FFB52E; transition: width .6s ease; }
+.tour-spot {
+  position: absolute; z-index: 1; pointer-events: none; border: 3px solid #FFB52E; border-radius: 6px;
+  box-shadow: 0 0 0 4px rgba(255, 181, 46, .25), 0 0 28px rgba(255, 181, 46, .6); animation: focus-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .tour-spot { animation: none; } }
 .chart { margin: 8px 0 4px; }
 .chart svg { width: 100%; height: auto; display: block; }
 .chart text { fill: var(--muted); font: 600 11px "Archivo", system-ui, sans-serif; }
@@ -127,6 +206,22 @@ footer { padding: 0 clamp(16px, 4vw, 48px) 32px; color: var(--muted); font-size:
 footer p { margin: 0 0 8px; }
 footer a { color: var(--signal); }
 [hidden] { display: none !important; }
+
+/* ---------- landing (main.js): the pitch first, the camera on request ---------- */
+.landing { position: fixed; inset: 0; z-index: 101; display: grid; align-items: end; overflow: hidden; background: #05080C; color: #fff; transition: opacity .4s ease; }
+.landing.leaving { opacity: 0; pointer-events: none; }
+.landing video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.landing-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 12, .1) 0%, rgba(5, 8, 12, .35) 45%, rgba(5, 8, 12, .9) 100%); }
+.landing-copy { position: relative; max-width: 980px; padding: 0 clamp(20px, 6vw, 88px) clamp(32px, 9vh, 96px); }
+.landing-kicker { margin: 0 0 10px; color: #FFB52E; font-size: 0.9375rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.landing h2 { margin: 0; font-size: clamp(2.4rem, 6.4vw, 5.2rem); line-height: .98; font-weight: 800; font-stretch: 75%; letter-spacing: -.01em; text-wrap: balance; }
+.landing .lede { margin: 18px 0 0; max-width: 46ch; color: #D5DDE6; font-size: clamp(1.05rem, 1.6vw, 1.3rem); }
+.landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 28px; }
+.btn.big { padding: 14px 26px; border-radius: 12px; font-size: 1.125rem; }
+.landing .btn { border-color: #fff; background: #fff; color: #0F151C; }
+.landing .btn.quiet { background: transparent; color: #fff; }
+.landing-upload { color: #D5DDE6; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.landing-note { margin: 18px 0 0; color: #9AA6B4; font-size: 0.875rem; }
 
 /* ---------- intro ---------- */
 html.intro-open, html.intro-open body { overflow: hidden; }

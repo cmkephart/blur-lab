@@ -4,13 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blur Lab: why fast motion breaks robot vision</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
+<!-- Button icons: <svg class="icon"><use href="#i-…"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.05-4.95M4.5 4.5V9H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5.5 5.5v13l9-6.5z" fill="currentColor"/><rect x="16" y="5.5" width="2.8" height="13" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2.2l1.4-2h5.8l1.4 2h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5v-11M7.5 9 12 4.5 16.5 9M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4.5 8.5h14M15 5l3.5 3.5L15 12M19.5 15.5h-14M9 12l-3.5 3.5L9 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4.5 9.5H8l4.5-4v13L8 14.5H4.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4.5 9.5H8l4.5-4v13L8 14.5H4.5z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<!-- Landing (main.js): the pitch first, the camera only on request. "Use my camera" opens the intro below. -->
+<section id="landing" class="landing" role="dialog" aria-modal="true" aria-labelledby="landingTitle">
+  <video id="landingVideo" src="sample.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video>
+  <div class="landing-shade"></div>
+  <div class="landing-copy">
+    <p class="landing-kicker">Blur Lab · Robot perception</p>
+    <h2 id="landingTitle">Why fast motion breaks pose tracking</h2>
+    <p class="lede">A pitcher's arm moves faster than the camera can freeze it. Watch a pose tracker lose the arm, then see how two research teams fixed it.</p>
+    <div class="landing-actions">
+      <button class="btn big" id="playPitchBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play the pitch</button>
+      <button class="btn quiet big" id="useCamBtn"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Use my camera</button>
+      <label class="landing-upload" for="fileIn" tabindex="0" id="landingUpload">or upload a video</label>
+    </div>
+    <p class="landing-note">Your camera stays off unless you choose it. Everything runs in your browser.</p>
+  </div>
+</section>
+
 <section id="intro" class="intro" role="dialog" aria-modal="true" aria-label="Introduction">
   <canvas id="introCanvas" width="640" height="480" aria-hidden="true"></canvas>
   <div class="intro-shade"></div>
@@ -58,7 +88,9 @@
         <input type="range" id="shutterN" min="3" max="6" value="4">
         <output id="shutterNOut">4</output>
       </span>
-      <button class="btn quiet small" id="introBtn">Back to intro</button>
+      <label class="btn quiet small" for="fileIn" tabindex="0" id="uploadBtn"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload a video</label>
+      <button class="btn quiet small" id="sourceBtn"><svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>Camera or video</button>
+      <button class="btn text small" id="introBtn">Back to intro</button>
     </div>
     <p class="shutter-hint" id="shutterHint" hidden></p>
   </div>
@@ -77,9 +109,9 @@
         <h2>Let the robot watch you</h2>
         <p>Turn on your camera, step back so your upper body and both arms are in view, then follow the prompts. Everything runs in your browser. No video leaves your device.</p>
         <div class="row">
-          <button class="btn" id="camBtn">Turn on camera</button>
-          <label class="btn quiet" for="fileIn" tabindex="0" id="fileLabel">Use a video file</label>
-          <button class="btn quiet" id="sampleBtn" hidden>Try the sample clip</button>
+          <button class="btn" id="camBtn"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Turn on camera</button>
+          <label class="btn quiet" for="fileIn" tabindex="0" id="fileLabel"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Use a video file</label>
+          <button class="btn quiet" id="sampleBtn" data-release="3.17" hidden><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Try a pitcher clip</button>
           <input type="file" id="fileIn" accept="video/*" hidden>
         </div>
         <p class="err" id="startErr" hidden></p>
@@ -94,6 +126,25 @@
         </div>
         <figcaption id="cap1"></figcaption>
       </figure>
+      <!-- Fix A step 4 "Train on it" (main.js setView): takes the left image's place, so the chart,
+           its slider and the pose confidence sit beside the training image with no scrolling. -->
+      <div class="train-card" id="trainCard" hidden>
+        <div class="train-head">
+          <h3>How much blur helps?</h3>
+          <button class="btn quiet small" id="paperBtn">Use the paper's best</button>
+        </div>
+        <div class="ctl"><label for="nPass">Blur filters stacked <output id="nPassOut">2</output></label><input type="range" id="nPass" min="0" max="5" value="2"></div>
+        <div class="chart" aria-label="Chart of the paper's Table 2: pose loss by number of blur filters">
+          <svg id="ablation" viewBox="0 0 320 120" role="img"></svg>
+        </div>
+        <p class="hint">The paper's Table 2: pose loss per filter count, lower is better.</p>
+        <div class="warn" id="tooMuch" hidden>3 or more filters: worse than no blur at all.</div>
+        <div class="conf" aria-live="polite">
+          <div><span>Arms, sharp frame</span><b id="confSharp">–</b></div>
+          <div><span>Arms, training image</span><b id="confBlur">–</b></div>
+        </div>
+        <label class="check"><input type="checkbox" id="poseOnA" checked> Run today's pose model on the training image</label>
+      </div>
       <figure id="fig2" hidden>
         <canvas id="v2" width="640" height="480"></canvas>
         <span class="tag" id="tag2" hidden></span>
@@ -110,6 +161,21 @@
         <figcaption id="cap4"></figcaption>
       </figure>
     </div>
+    <!-- pitcher clip only (main.js): land on the release reliably when presenting -->
+    <div class="clip-tools" id="clipTools" hidden>
+      <button class="btn small" id="releaseBtn"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Jump to release</button>
+      <button class="btn quiet small" id="replayBtn"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay pitch</button>
+    </div>
+    <!-- guided tour (tour.js): captions for the voice-over, this frame's numbers, and a ring on the patch being discussed -->
+    <div class="tour-cap" id="tourCap" hidden>
+      <div class="tour-row">
+        <p id="tourText" aria-live="polite"></p>
+        <button class="btn quiet small" id="tourStop"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+      </div>
+      <p class="tour-data" id="tourData" hidden></p>
+      <div class="tour-bar" aria-hidden="true"><div id="tourFill"></div></div>
+    </div>
+    <div class="tour-spot" id="tourSpot" hidden aria-hidden="true"></div>
   </section>
 
   <aside class="panel">
@@ -124,7 +190,7 @@
       <div class="meter motion"><label>Motion in frame <span id="mVal">-</span></label><div class="bar"><div class="fill" id="mBar"></div></div></div>
       <div class="count"><strong id="slipCount">0</strong><span>times the tracker slipped or lost your arm</span></div>
       <div class="actions">
-        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
+        <button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button>
         <button class="btn quiet" id="resetBtn">Reset count</button>
       </div>
       <p class="note">Two research groups attacked this same failure in different ways. Steps 2 and 3 show each fix. Step 4 puts them side by side.</p>
@@ -134,31 +200,56 @@
     <div data-panel="flow" hidden>
       <h2>Fix A: blur only where things moved</h2>
       <p class="cite">Bright, Chen &amp; Zelek, MMSports 2023</p>
-      <p>Fake the blur in training images, but only in the grid patches where optical flow says real motion happened. Freeze a frame mid-swing, then play with the settings.</p>
-      <div class="ctl"><label for="nPatch">Patches to blur <output id="nPatchOut">3</output></label><input type="range" id="nPatch" min="1" max="10" value="3"></div>
-      <div class="ctl"><label for="nPass">Blur filters stacked <output id="nPassOut">2</output></label><input type="range" id="nPass" min="0" max="5" value="2"></div>
-      <div class="chart" aria-label="Chart of the paper's Table 2: pose loss by number of blur filters">
-        <svg id="ablation" viewBox="0 0 320 120" role="img"></svg>
-      </div>
-      <p class="hint">The paper's Table 2: pose loss (lower is better) for each filter count. The highlighted bar matches your slider.</p>
-      <div class="warn" id="tooMuch" hidden>The paper found 3 or more filters made the pose model worse than using no blur at all. Too much augmentation backfires.</div>
-      <div class="ctl"><label for="len">Blur length <output id="lenOut">24 px</output></label><input type="range" id="len" min="4" max="60" value="24"></div>
-      <div class="ctl"><label for="dirMode">Blur direction</label>
-        <select id="dirMode"><option value="motion">Follow each patch's motion</option><option value="fixed">Fixed angle</option></select>
-      </div>
-      <div class="ctl" id="angleCtl" hidden><label for="angle">Angle <output id="angleOut">0°</output></label><input type="range" id="angle" min="0" max="180" value="0"></div>
-      <label class="check"><input type="checkbox" id="showHeat" checked> Show motion heatmap</label>
-      <label class="check"><input type="checkbox" id="poseOnA" checked> Run the pose model on the blurred image</label>
+      <p>Fake the blur in training images, but only in the grid patches where optical flow says real motion happened. Freeze a frame mid-swing, then step through how it works.</p>
       <div class="actions">
-        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
-        <button class="btn quiet" id="paperBtn">Use the paper's best settings</button>
+        <button class="btn accent" id="tourBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="tourBtnLabel">Play the guided tour</span></button>
+        <button class="btn quiet toggle" id="voiceBtn" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg><span id="voiceBtnLabel">Voice on</span></button>
       </div>
-      <ol class="how">
-        <li>Compare each frame with the one before to measure motion in a 4×5 grid.</li>
-        <li>Rank the patches by how much they moved and pick the top few.</li>
-        <li>Smear only those patches along their direction of motion.</li>
-        <li>Train the pose model on these images so real blur stops fooling it.</li>
+      <p class="hint">About 2 minutes, spoken and captioned. It freezes a fast moment from your camera or video, then explains each step using that frame's own numbers.</p>
+      <!-- Walk-through: each step changes what the two canvases show (fixA.js renderFlow).
+           Controls inside [data-from="n"] appear from step n on, so step 4 shows them all. -->
+      <ol class="walk" id="walkA" aria-label="How Fix A works, step by step">
+        <li><button data-step="1" aria-pressed="true"><span>1</span>What moved?</button></li>
+        <li><button data-step="2" aria-pressed="false"><span>2</span>Rank the patches</button></li>
+        <li><button data-step="3" aria-pressed="false"><span>3</span>Smear only those</button></li>
+        <li><button data-step="4" aria-pressed="false"><span>4</span>Train on it</button></li>
       </ol>
+      <div class="say" id="walkSay" aria-live="polite">
+        <div data-step="1">
+          <p>This frame is compared with the one just before it. Pixels that changed glow amber and pixels that stayed put go dark, so your swinging arm lights up and the wall disappears.</p>
+          <p class="hint">The paper does this with GMA, an optical flow network that also gives every pixel a direction. This page uses a lighter stand-in: frame differences plus block matching.</p>
+        </div>
+        <div data-step="2" hidden>
+          <p>Next, the frame is cut into a 4×5 grid of 20 patches. Each patch gets a motion score: how much changed inside it. The patches are ranked and only the top few go on. Each arrow shows which way its patch moved.</p>
+          <p class="hint">Try the Patches to blur slider below. The paper's best setting is 3.</p>
+        </div>
+        <div data-step="3" hidden>
+          <p>Each chosen patch is smeared along its arrow, the way a slow shutter smears a moving arm. Everything else stays sharp, so the fake blur lands where real blur would, not over the whole picture.</p>
+          <p class="hint">Blurring the whole frame would smear the still background too, which never happens when only the arm moves.</p>
+        </div>
+        <div data-step="4" hidden>
+          <p>Images like the one on the right become training data. The joint labels come from the sharp frame, so the pose model learns where an arm is even when it's a smear.</p>
+          <p>How much blur is enough? Move the slider in the card beside the image: in the paper's Table 2, 2 filters gave the lowest pose loss, and 3 or more did worse than no blur at all.</p>
+          <p class="hint">The skeleton on the right comes from an off-the-shelf model that never trained on blur. When it slips, that's a hard training example, which is exactly what Fix A wants to create.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn quiet" id="walkBack"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Back</button>
+        <button class="btn tonal" id="walkNext">Next<svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button>
+      </div>
+      <p class="hint">Presenting? Press → and ← to step through, and space to freeze.</p>
+      <div data-from="2">
+        <div class="ctl"><label for="nPatch">Patches to blur <output id="nPatchOut">3</output></label><input type="range" id="nPatch" min="1" max="10" value="3"></div>
+        <label class="check"><input type="checkbox" id="showHeat" checked> Show motion heatmap</label>
+      </div>
+      <div data-from="3">
+        <div class="ctl"><label for="len">Blur length <output id="lenOut">24 px</output></label><input type="range" id="len" min="4" max="60" value="24"></div>
+        <div class="ctl"><label for="dirMode">Blur direction</label>
+          <select id="dirMode"><option value="motion">Follow each patch's motion</option><option value="fixed">Fixed angle</option></select>
+        </div>
+        <div class="ctl" id="angleCtl" hidden><label for="angle">Angle <output id="angleOut">0°</output></label><input type="range" id="angle" min="0" max="180" value="0"></div>
+      </div>
     </div>
 
     <!-- STEP 3: METHOD B -->
@@ -176,7 +267,7 @@
       <label class="check"><input type="checkbox" id="poseOnB" checked> Run the pose model on the blurred image</label>
       <p class="stat">Events this frame: <b id="evCount">0</b> · Moving regions: <b id="evCells">0</b></p>
       <div class="actions">
-        <button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button>
+        <button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button>
         <button class="btn quiet" id="paperBtnB">Use the paper's settings</button>
       </div>
       <ol class="how">
@@ -196,7 +287,7 @@
       <div class="meter ma"><label>A training image: arms tracked <span id="cA">-</span></label><div class="bar"><div class="fill" id="cAb"></div></div></div>
       <div class="meter mb"><label>B training image: arms tracked <span id="cB">-</span></label><div class="bar"><div class="fill" id="cBb"></div></div></div>
       <p class="hint">The same off-the-shelf pose model looks at all three images. It never trained on either kind of blur, so a lower score means a harder training example, not a worse method. Each paper trains its model on images like these so real blur stops fooling it.</p>
-      <div class="actions"><button class="btn quiet freeze" aria-pressed="false">Freeze frame (space)</button></div>
+      <div class="actions"><button class="btn quiet freeze" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Freeze</span><kbd>Space</kbd></button></div>
       <h3>How they differ</h3>
       <table class="diff">
         <thead><tr><th></th><th>A · 2023</th><th>B · 2025</th></tr></thead>
@@ -222,6 +313,7 @@
 <footer>
   <p><b>Fix A:</b> Bright, Chen and Zelek, <a href="https://arxiv.org/abs/2309.01010">“Mitigating Motion Blur for Robust 3D Baseball Player Pose Modeling for Pitch Analysis”</a> (MMSports ’23). <b>Fix B:</b> Kim, Cho and Yoon, <a href="https://arxiv.org/abs/2507.22438">“From Sharp to Blur: Unsupervised Domain Adaptation for 2D Human Pose Estimation Under Extreme Motion Blur Using Event Cameras”</a> (arXiv 2025).</p>
   <p>Pose tracking by MediaPipe. Simplifications: motion for A is measured with block matching, a lightweight stand-in for the GMA optical flow network the paper uses. For B, events are simulated from the webcam (as in event simulators such as ESIM), and motion comes from block matching in regions where events fired, standing in for the paper's event-based flow network. Neither page trains a model; it shows the training images each method creates.</p>
+  <p><b>Pitcher clip:</b> <a href="https://commons.wikimedia.org/wiki/File:Matt_Belisle_of_the_St.Louis_Cardinals_2015.webm">“Matt Belisle of the St.Louis Cardinals 2015”</a> by Johnmaxmena2, via Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Trimmed to 4.5 seconds and re-encoded; the trimmed clip is shared under the same license.</p>
 </footer>
 </body>
 </html>
