@@ -127,3 +127,60 @@ The class asks how we used AI on this project, so this file records every AI-ass
   - **Checks:** in the browser pane, light and dark mode look right. There are no console errors and nothing loads from outside the site. Links measure 4.61:1 or better. Keyboard, pause/play and table buttons were exercised by script. `tools/a11y-audit.mjs` couldn't run because Node isn't installed, and reduced motion couldn't be emulated in the pane.
 - **What we decided and why:** Approved aligning the page so the whole site follows Kartik's conventions and the project's WCAG 2.2 AA rules. Only the robotics page (cmkep's own part) changed. No narration was added, since voice is optional.
 - **Files changed:** `demo/robotics.html`, `AI_LOG.md`
+
+> **Note on the next four entries:** cmkep added them on 2026-12-02 from Rolando's `SESSION_LOG.md`, which he forgot to commit. That file summarizes his deliverable rather than each chat, so these entries are grouped by part of the project and dated by his commits. His file doesn't name the AI tool. Only commit `881e4e2` records one (`Co-Authored-By: Claude Opus 5.5`), so the other entries say "not recorded".
+
+### 2026-12-01: Project restructure and the webcam intro (Rolando)
+- **Who:** Rolando (ram10000-nyu) with an AI agent (tool and model not recorded)
+- **Part of the project:** Project structure, intro
+- **What we asked the AI:** Split the single-file demo into a small ES-module app. Build a full-screen webcam intro that waits for a fast arm swing, freezes on the blurred frame, highlights the blurred hand or foot, and fades in narrated context lines.
+- **What the AI suggested or did:**
+  - **Restructure:** `index.html`, `css/style.css` and `js/{main,pose,fixA,fixB,compare,ui,util,intro}.js`. Lab code moved as-is. Two duplicate block-matching loops were merged into one `util.blockMatch`, with identical results.
+  - **Intro trigger:** two consecutive frames where some patch has motion above 0.6 and either blur above 0.2, a patch too plain to measure, or slow shutter on; or motion above 0.9 anywhere. A 1.5 s warm-up avoids false triggers.
+  - **Highlight:** wrists and ankles are scored by nearby motion. If the tracker has lost one, it uses the last clear position, up to 0.7 s old. The label reads "Blurred hand/foot", with no left/right because the image is mirrored.
+  - **Text and controls:** six lines fade in at the edges, so they never cover the subject. On narrow screens only the current line shows. Skip is always at the lower right and becomes "Into Blur Lab" with line 6. The team credit sits in the intro and the lab header. "Back to intro" replays it on the lab's camera.
+  - **Narration:** pre-recorded clips from Kokoro-82M v1.0 (voice `af_heart`), rendered by `tools/make_narration.py` from the page text into mono 64 kb/s MP3s plus a manifest. A clip whose text no longer matches the page is skipped with a warning.
+- **What we decided and why:** Browser speech voices sounded robotic, so the narration uses pre-recorded neural clips. "AR/VR" is spoken as "A-R V-R". The narration button reads "Click for narration" until the first gesture, because browsers require one before playing audio.
+- **Files changed:** `demo/index.html`, `demo/css/style.css`, `demo/js/*.js` (split from the single file), `demo/js/intro.js`, `demo/audio/`, `tools/make_narration.py`, `README.md` (commits `42e5096`, `3fd7bff`, `8458506`, `eac3248`)
+
+### 2026-12-01: Slow shutter mode and measurement fixes (Rolando)
+- **Who:** Rolando (ram10000-nyu) with an AI agent (tool and model not recorded)
+- **Part of the project:** Intro and lab (shared capture and pose code)
+- **What we asked the AI:** Add a mode that makes exposure-time blur visible, and make the measurements reflect the blur the viewer sees.
+- **What the AI suggested or did:**
+  - **Slow shutter:** `FrameAverager` averages the last N frames (3 to 6, default 4). It's a switch in the intro and the lab header, with a frame slider in the lab. Toggling while frozen recomputes the frozen frame.
+  - **One input for everything:** the motion meter, Fix A ranking, Fix B events, pose and the intro all read `frame.canvas` (the raw frame, or the slow-shutter average).
+  - **Pose per frame:** MediaPipe's video mode smoothed blur away. With a 64 px forearm smear, wrist confidence was 0.89 in video mode against 0.60 per frame. Per-frame image mode (`PER_FRAME = true`) gives 0.93 / 0.65 / 0.20 / 0.18 at 0 / 64 / 96 / 140 px of blur.
+  - **One capture per camera frame:** the loop uses `requestVideoFrameCallback`. The old rAF loop sampled a 30 fps stream twice on a 60 Hz screen, which zeroed motion every other frame and halved the average.
+- **What we decided and why:** Kept the ghost copies from frame averaging on purpose, because they teach that exposure time causes blur. The README's Simplifications section describes this mode.
+- **Files changed:** `demo/js/util.js`, `demo/js/main.js`, `demo/js/pose.js`, `demo/js/intro.js`, `demo/js/ui.js`, `demo/index.html`, `README.md`
+
+### 2026-12-01: Merged Kartik's work into restructure-and-intro (Rolando)
+- **Who:** Rolando (ram10000-nyu) with an AI agent (tool and model not recorded)
+- **Part of the project:** Integration (landing, Fix A, tours, button system)
+- **What we asked the AI:** Merge `kartik-work` into `restructure-and-intro` without losing either side's work.
+- **What the AI suggested or did:** It kept Fix A's code as Kartik wrote it. It extended the shared tour code rather than replacing it: the moment-catching block became a shared `freezeMoment`, `tour` became `tourA` and `tourB`, and Fix B's walk-through got its own `setWalkB` / `initWalkB` / `stepWalkB` in `ui.js`. README conflicts kept both sides.
+- **What we decided and why:** Fix B follows Fix A's patterns, so the two tabs read as one product.
+- **Files changed:** merge commits `cb1ead8` and `12f95b8` (files from both branches)
+
+### 2026-12-01: Fix B tab (Rolando)
+- **Who:** Rolando (ram10000-nyu) with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Fix B
+- **What we asked the AI:** Build the Fix B tab to explain how event cameras and a student–teacher framework recover pose from blurred images without paired annotations (arXiv 2507.22438), in the same pattern as Fix A.
+- **What the AI suggested or did:**
+  - **Walk-through:** four steps (What fires?, How did it move?, Warp and average, Teacher and student). The stage follows the step. Panel text comes from `tour-lines.js`, so the panel, captions and voice always match.
+  - **Step 4 card:** a chart of the paper's Table 2 (mAP 37.5 / 40.4 / 50.4 / 51.6), a dashed reference line at 54.2, a "Pieces added" slider, and arm confidence on the sharp frame versus the Fix B image.
+  - **Guided tour:** about 3 minutes, 21 recorded and captioned lines, with Voice optional. It shares Fix A's tour engine. A step bar under the video plays each step's clip.
+  - **Core concepts (`conceptsB.js`):** tracking, neural networks, detection and robust estimation, each a live demo on the frozen frame, with purple accents that meet AA in both themes.
+  - **Layout:** above 920 px the panel sticks beside the video and scrolls on its own. A fixed-size "Simulated events per second" tile replaced the flickering per-frame count.
+  - **Verification:** in headless Edge with a fake camera and the pitcher clip, all steps showed the right caption, card and controls. The tour played every clip in order. The chart was checked in light and dark mode, the page height stayed constant during playback, and there were no console errors.
+- **What we decided and why:** "KAIST" is spoken as "Kaiste". Clips use the same Kokoro settings as Fix A's, so the voices match. MediaPipe's visibility stands in for the paper's heatmap peak in the detection demo.
+- **Files changed:** `demo/index.html`, `demo/css/style.css`, `demo/js/conceptsB.js` (created), `demo/js/tour.js`, `demo/js/tour-lines.js`, `demo/js/ui.js`, `demo/js/main.js`, `demo/js/fixB.js`, `demo/audio/` (commit `881e4e2`)
+
+### 2026-12-02: Added Rolando's missing log to AI_LOG.md
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** AI_LOG.md
+- **What we asked the AI:** Rolando forgot to commit his AI session log. Integrate it into this shared log.
+- **What the AI suggested or did:** It read Rolando's `SESSION_LOG.md` and matched its sections to his commits for dates and file lists. It wrote four entries in the template, appended above with a note on where they came from. It named the AI tool only where a commit records one, and marked the rest "not recorded". No existing entries were edited.
+- **What we decided and why:** Keep one shared log, as `AGENTS.md` requires, rather than adding his file separately.
+- **Files changed:** `AI_LOG.md`
