@@ -15,6 +15,8 @@
   --line: #C9D1DA; --signal: #2C5CFF; --heat: #B87800; --lost: #D93A3F; --ok: #1E8A55;
   --a: #B87800; --b: #8A3FD1;
   --stage: #0F151C;
+  /* small text in an accent colour: darkened to pass WCAG 2.2 AA (4.5:1) on --bg and --surface */
+  --signal-text: #2B59F7; --a-text: #915F00;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -23,6 +25,7 @@
     --line: #2A3644; --signal: #7C9CFF; --heat: #FFB52E; --lost: #FF6B6F; --ok: #4CC487;
     --a: #FFB52E; --b: #C08CFF;
     --stage: #070B10;
+    --signal-text: #7C9CFF; --a-text: #FFB52E;
   }
 }
 * { box-sizing: border-box; }
@@ -97,7 +100,7 @@ figcaption b { color: #fff; }
 .btn:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, .16); }
 .btn:active { transform: translateY(1px) scale(.985); }
 .btn .icon { width: 18px; height: 18px; flex: none; }
-.btn kbd { padding: 2px 6px; border: 1px solid currentColor; border-radius: 5px; font: 600 0.75rem/1.2 "Archivo", system-ui, sans-serif; opacity: .65; }
+.btn kbd { padding: 2px 6px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 5px; font: 600 0.75rem/1.2 "Archivo", system-ui, sans-serif; }
 .btn.quiet { background: transparent; color: var(--ink); }
 .btn.quiet:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: none; }
 .btn.accent { border-color: #FFB52E; background: #FFB52E; color: #111; }
@@ -210,7 +213,7 @@ figcaption b { color: #fff; }
 
 footer { padding: 0 clamp(16px, 4vw, 48px) 32px; color: var(--muted); font-size: 0.875rem; max-width: 120ch; }
 footer p { margin: 0 0 8px; }
-footer a { color: var(--signal); }
+footer a { color: var(--signal-text); }
 [hidden] { display: none !important; }
 
 /* ---------- Fix A core concepts (conceptsA.js) ---------- */
@@ -218,7 +221,7 @@ footer a { color: var(--signal); }
 .concepts-link a { color: var(--signal); font-weight: 650; }
 .concepts { padding: 8px clamp(16px, 4vw, 48px) 32px; scroll-margin-top: 12px; }
 .concepts-head { max-width: 72ch; margin-bottom: 16px; }
-.concepts-head .kicker { margin: 0 0 6px; color: var(--a); font-size: 0.8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.concepts-head .kicker { margin: 0 0 6px; color: var(--a-text); font-size: 0.8125rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .concepts-head h2 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; font-stretch: 75%; }
 .concepts-head p { margin: 6px 0 0; color: var(--muted); }
 .concepts-head .concepts-live { display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 0.875rem; font-weight: 650; }
@@ -251,7 +254,11 @@ footer a { color: var(--signal); }
 .landing.leaving { opacity: 0; pointer-events: none; }
 .landing video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .landing-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 12, .1) 0%, rgba(5, 8, 12, .35) 45%, rgba(5, 8, 12, .9) 100%); }
-.landing-copy { position: relative; max-width: 980px; padding: 0 clamp(20px, 6vw, 88px) clamp(32px, 9vh, 96px); }
+.landing-copy { position: relative; z-index: 0; max-width: 980px; padding: 0 clamp(20px, 6vw, 88px) clamp(32px, 9vh, 96px); }
+/* Text over video needs a scrim (WCAG 1.4.3): this one starts 80 px above the text, wherever the text wraps,
+   and runs the full width to the bottom, so every frame of the loop stays readable. The top of the video stays bright. */
+.landing-copy::before { content: ""; position: absolute; z-index: -1; top: -80px; bottom: 0; left: -100vw; right: -100vw;
+  background: linear-gradient(180deg, rgba(5, 8, 12, 0), rgba(5, 8, 12, .72) 80px); }
 .landing-kicker { margin: 0 0 10px; color: #FFB52E; font-size: 0.9375rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .landing h2 { margin: 0; font-size: clamp(2.4rem, 6.4vw, 5.2rem); line-height: .98; font-weight: 800; font-stretch: 75%; letter-spacing: -.01em; text-wrap: balance; }
 .landing .lede { margin: 18px 0 0; max-width: 46ch; color: #D5DDE6; font-size: clamp(1.05rem, 1.6vw, 1.3rem); }
@@ -261,6 +268,8 @@ footer a { color: var(--signal); }
 .landing .btn.quiet { background: transparent; color: #fff; }
 .landing-upload { color: #D5DDE6; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .landing-note { margin: 18px 0 0; color: #9AA6B4; font-size: 0.875rem; }
+/* WCAG 2.2.2: the looping video needs a pause control. Top right, on its own dark backing so it reads over any frame. */
+.landing .btn.landing-pause { position: absolute; top: 20px; right: 20px; background: rgba(5, 8, 12, .6); border-color: rgba(255, 255, 255, .7); color: #fff; }
 
 /* ---------- intro ---------- */
 html.intro-open, html.intro-open body { overflow: hidden; }

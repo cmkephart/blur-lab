@@ -14,6 +14,9 @@ export const LINES = {
   gotRelease: { text: "There: the release. The arm moves faster than the camera can freeze it." },
   swing: { text: "Swing your arm as fast as you can. I'll freeze the moment it blurs." },
   watchVideo: { text: "Watch the video. I'll freeze the moment something moves fast." },
+  scanning: { text: "One moment. I'm scanning your whole video for its fastest moment." },
+  watchFastest: { text: "I found your video's fastest moment. Watch: I'll freeze it there." },
+  gotFastest: { text: "There. Nothing in your video moves faster than this, so this is where the blur is worst." },
   gotIt: { text: "Got it. The frame is frozen." },
   gentle: { text: "Nothing moved very fast, so the blur will be small, but the steps are the same." },
 

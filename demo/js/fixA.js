@@ -7,6 +7,7 @@ const COLS = 5, ROWS = 4;               // the paper's patch grid
 const SW = 80, SH = 60;                 // motion is measured at this low resolution
 const PW = SW / COLS, PH = SH / ROWS;
 const SEARCH = 3;                       // block-matching radius, in low-res px
+export const GRID = { COLS, ROWS, SW, SH };   // scan.js measures motion on the same grid
 
 const small = makeCanvas(SW, SH), sctx = readableCtx(small);
 const outA = makeCanvas(), actx = outA.getContext("2d");

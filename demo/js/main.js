@@ -8,6 +8,7 @@ import { controls, initUI, initShutterUI, syncShutterUI, updateTracking, showPos
 import { runIntro } from "./intro.js";
 import { initTourA, stopTour, narrateStep } from "./tour.js";
 import { renderConceptsA, initConceptsA } from "./conceptsA.js";
+import { findFastest } from "./scan.js";
 
 const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.loop = true;
@@ -18,6 +19,7 @@ let mirror = false, ready = false, frozen = false, view = "break", dirty = true;
 let stream = null, objectUrl = null, lastVideoTime = -1;
 let introOpen = false, sourceGen = 0;   // sourceGen counts source changes
 let pitch = false, stopAt = null;       // pitcher clip playing; time (s) to freeze at, if any
+let fastest = null, scanning = null;    // an uploaded video's fastest moment (scan.js), and the scan while it runs
 const averager = new FrameAverager();
 
 // ---------- sizing ----------
@@ -38,7 +40,7 @@ function stopSource() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
   video.pause(); video.removeAttribute("src"); video.srcObject = null; ready = false;
-  pitch = false; stopAt = null; $("#clipTools").hidden = true;
+  pitch = false; stopAt = null; fastest = null; scanning = null; $("#clipTools").hidden = true;
 }
 async function useStream(s) {
   stopSource(); stream = s; video.srcObject = s; mirror = true;
@@ -81,11 +83,31 @@ const jumpToRelease = () => playTo(releaseAt() - LEAD_S, releaseAt());
 async function startPitch(toRelease) {
   await startUrl("sample.mp4", "Pitcher clip", false);
   if (!ready) return;
-  pitch = true; $("#clipTools").hidden = false;
+  pitch = true; updateClipTools();
   if (toRelease) playTo(0, releaseAt());
 }
+// ---------- uploaded video: freeze on its fastest moment ----------
+// scan.js reads the whole file in the background; "Jump to fastest moment" and the Fix A tour then
+// play into that moment and freeze on it, as they do at the pitcher clip's release.
+const jumpToFastest = () => { if (fastest) playTo(fastest.stop - LEAD_S, fastest.stop); };
+function scanFastest(url) {
+  const gen = sourceGen, stale = () => gen !== sourceGen;
+  scanning = findFastest(url, p => { if (!stale()) updateClipTools(p); }, stale).catch(() => null)
+    .then(r => { if (stale()) return null; fastest = r; scanning = null; updateClipTools(); return r; });
+  updateClipTools(0);
+}
+// The buttons under the video: the pitcher clip jumps to its known release; an uploaded video to
+// the fastest moment, once the scan has found it (the button shows the scan's progress until then).
+function updateClipTools(progress) {
+  const b = $("#releaseBtn");
+  b.hidden = !pitch && !fastest && !scanning;   // the scan failed: nothing to jump to
+  b.disabled = !pitch && !fastest;
+  b.querySelector(".lbl").textContent = pitch ? "Jump to release" : fastest ? "Jump to fastest moment" : `Finding the fastest moment… ${Math.round((progress || 0) * 100)}%`;
+  $("#replayBtn .lbl").textContent = pitch ? "Replay pitch" : "Replay video";
+  $("#clipTools").hidden = false;
+}
 function checkStop() {
-  const t = video.currentTime;
+  const t = hasFrameCb ? frameTime : video.currentTime;   // the shown frame's own time: the clock can lag it slightly
   if (stopAt !== null && t >= stopAt && (frameMoved() || t >= stopAt + 0.25)) { stopAt = null; setFrozen(true); }
 }
 
@@ -115,12 +137,12 @@ function onShutterChange() {
 // Capture once per new video frame. On a live stream, currentTime advances with the clock
 // rather than per frame, so on a 60 Hz screen a plain rAF check would capture each 30 fps
 // frame twice (zero motion every other time, and "average 4 frames" would really be 2).
-let newFrame = false, frameCbId = 0;
+let newFrame = false, frameCbId = 0, frameTime = 0;   // frameTime: the newest frame's timestamp in the video (s)
 const hasFrameCb = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
 function watchFrames() {
   if (!hasFrameCb) return;
   if (frameCbId) video.cancelVideoFrameCallback(frameCbId);
-  const arm = () => { frameCbId = video.requestVideoFrameCallback(() => { newFrame = true; arm(); }); };
+  const arm = () => { frameCbId = video.requestVideoFrameCallback((now, meta) => { newFrame = true; frameTime = meta.mediaTime; arm(); }); };
   arm();
 }
 // Heavy work (blur synthesis, pose on blurred images) only reruns when the frame or a setting changes.
@@ -184,12 +206,16 @@ function setFrozen(f) {
 // ---------- wiring ----------
 $$(".steps button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 $("#camBtn").addEventListener("click", startCamera);
-$("#fileIn").addEventListener("change", e => { const f = e.target.files[0]; if (f) { closeLanding(); startUrl(URL.createObjectURL(f), "Video: " + f.name, true); } e.target.value = ""; });
+$("#fileIn").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (f) { const url = URL.createObjectURL(f); closeLanding(); startUrl(url, "Video: " + f.name, true).then(() => { if (ready) scanFastest(url); }); }
+  e.target.value = "";
+});
 // "Use a video file" (start card), "Upload a video" (header) and "upload a video" (landing) all open the file picker.
 $$("#fileLabel, #uploadBtn, #landingUpload").forEach(l => l.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileIn").click(); } }));
 $("#sampleBtn").addEventListener("click", () => startPitch(false));
 $("#replayBtn").addEventListener("click", replayPitch);
-$("#releaseBtn").addEventListener("click", jumpToRelease);
+$("#releaseBtn").addEventListener("click", () => (pitch ? jumpToRelease() : jumpToFastest()));
 // Back to the start card (camera, video file or pitcher clip): from the panel's "Change source"
 // link, or the header's always-visible "Camera or video" button.
 const chooseSource = () => { stopSource(); $("#canvases").hidden = true; $("#startCard").hidden = false; $("#switchSrc").hidden = true; $("#srcInfo").textContent = "No source yet"; };
@@ -213,13 +239,14 @@ initUI(() => { dirty = true; });
 initWalkA(() => setView(view));
 initConceptsA(() => { dirty = true; });
 initTourA({ isReady: () => ready, isLive: () => !!stream, isFrozen: () => frozen, setFrozen, videoTime: () => video.currentTime,
-  isPitch: () => pitch, playPitchToRelease: () => playTo(0, releaseAt()) });
+  isPitch: () => pitch, playPitchToRelease: () => playTo(0, releaseAt()),
+  fastest: () => fastest, scanning: () => scanning, playToFastest: jumpToFastest });
 initShutterUI(onShutterChange);
 $("#introBtn").addEventListener("click", showIntro);
 
 // Offer the pitcher clip (start card and landing) only if a sample.mp4 sits next to this page
 fetch("sample.mp4", { method: "HEAD" }).then(r => r.ok).catch(() => false)
-  .then(ok => { $("#sampleBtn").hidden = !ok; $("#playPitchBtn").hidden = !ok; $("#landingVideo").hidden = !ok; });
+  .then(ok => { $("#sampleBtn").hidden = !ok; $("#playPitchBtn").hidden = !ok; $("#landingVideo").hidden = !ok; $("#landingPause").hidden = !ok; });
 setView("break");
 requestAnimationFrame(loop);
 
@@ -247,10 +274,17 @@ function openLanding() {
   landingOpen = true; $("#intro").hidden = true; l.hidden = false;
   [...document.body.children].forEach(el => { if (el !== l && el.tagName !== "SCRIPT") el.inert = true; });
   document.documentElement.classList.add("intro-open");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { v.pause(); v.currentTime = releaseAt(); }   // a still of the release
-  else v.play().catch(() => {});
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { v.currentTime = releaseAt(); setLandingVideo(false); }   // a still of the release
+  else setLandingVideo(true);
   $("#playPitchBtn").focus();
 }
+// WCAG 2.2.2: the looping video can be paused; the button's label says what it will do
+function setLandingVideo(play) {
+  const v = $("#landingVideo"); if (play) v.play().catch(() => {}); else v.pause();
+  $("#landingPause .lbl").textContent = play ? "Pause video" : "Play video";
+  $("#landingPause use").setAttribute("href", play ? "#i-pause" : "#i-play");
+}
+$("#landingPause").addEventListener("click", () => setLandingVideo($("#landingVideo").paused));
 function closeLanding() {
   if (!landingOpen) return;
   landingOpen = false;

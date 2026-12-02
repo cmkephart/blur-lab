@@ -41,6 +41,7 @@
     </div>
     <p class="landing-note">Your camera stays off unless you choose it. Everything runs in your browser.</p>
   </div>
+  <button class="btn small landing-pause" id="landingPause"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span class="lbl">Pause video</span></button>
 </section>
 
 <section id="intro" class="intro" role="dialog" aria-modal="true" aria-label="Introduction">
@@ -123,8 +124,8 @@
           <button class="btn quiet small" id="paperBtn">Use the paper's best</button>
         </div>
         <div class="ctl"><label for="nPass">Blur filters stacked <output id="nPassOut">2</output></label><input type="range" id="nPass" min="0" max="5" value="2"></div>
-        <div class="chart" aria-label="Chart of the paper's Table 2: pose loss by number of blur filters">
-          <svg id="ablation" viewBox="0 0 320 120" role="img"></svg>
+        <div class="chart">
+          <svg id="ablation" viewBox="0 0 320 120" role="img" aria-label="Bar chart of the paper's Table 2, pose loss by number of blur filters stacked, lower is better: 0 filters 1.15, 1 filter 0.68, 2 filters 0.55 (the best), 3 filters 1.43, 4 filters 2.28, 5 filters 3.44."></svg>
         </div>
         <p class="hint">The paper's Table 2: pose loss per filter count, lower is better.</p>
         <div class="warn" id="tooMuch" hidden>3 or more filters: worse than no blur at all.</div>
@@ -159,8 +160,8 @@
       </div>
       <!-- pitcher clip only (main.js): land on the release reliably when presenting -->
       <div class="clip-tools" id="clipTools" hidden>
-        <button class="btn small" id="releaseBtn"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Jump to release</button>
-        <button class="btn quiet small" id="replayBtn"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg>Replay pitch</button>
+        <button class="btn small" id="releaseBtn"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg><span class="lbl">Jump to release</span></button>
+        <button class="btn quiet small" id="replayBtn"><svg class="icon" aria-hidden="true"><use href="#i-replay"/></svg><span class="lbl">Replay pitch</span></button>
       </div>
     </div>
     <!-- guided tour (tour.js): captions for the voice-over, this frame's numbers, and a ring on the patch being discussed -->

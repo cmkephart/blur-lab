@@ -111,6 +111,14 @@ async function catchMoment(t) {
   }
 }
 
+// An uploaded video's fastest moment (main.js scans the whole file with scan.js), waiting for the
+// scan if it's still running. Null for the camera, or if the video couldn't be scanned.
+async function fastestMoment(t) {
+  if (api.isLive()) return null;
+  if (!api.fastest() && api.scanning()) await Promise.all([say("scanning", t), api.scanning()]);
+  check(t); return api.fastest();
+}
+
 // Ring patch i on the canvas inside the given figure.
 function spot(i, fig) {
   const s = $("#tourSpot"), f = $(fig), c = f.querySelector("canvas"), p = patchInfo(i);
@@ -137,6 +145,12 @@ async function tour(t) {
     await say("watchPitch", t);
     for (let i = 0; i < 60 && !api.isFrozen(); i++) await wait(100, t);
     await say("gotRelease", t);
+  } else if (await fastestMoment(t)) {   // an uploaded video: land on the fastest moment the scan found
+    const f = api.fastest();
+    api.playToFastest();
+    await say("watchFastest", t);
+    for (let i = 0; i < 60 && !api.isFrozen(); i++) await wait(100, t);
+    await say(f.level >= TRIGGER ? "gotFastest" : "gentle", t, `This frame: ${f.t.toFixed(1)} s into the ${f.duration.toFixed(1)} s video, its fastest moment.`);
   } else {
     const caught = catchMoment(t); caught.catch(() => {});
     await say(api.isLive() ? "swing" : "watchVideo", t);
@@ -220,7 +234,7 @@ function startTour() {
          .finally(() => { if (t === token) stopTour(); });
 }
 
-// a: { isReady, isLive, isFrozen, setFrozen, videoTime, isPitch, playPitchToRelease } from main.js
+// a: { isReady, isLive, isFrozen, setFrozen, videoTime, isPitch, playPitchToRelease, fastest, scanning, playToFastest } from main.js
 export function initTourA(a) {
   api = a;
   $$("#walkSay [data-line]").forEach(p => { p.textContent = LINES[p.dataset.line].text; });   // panel text = what the voice reads
