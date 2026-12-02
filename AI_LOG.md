@@ -84,3 +84,14 @@ The class asks how we used AI on this project, so this file records every AI-ass
 - **What the AI suggested or did:** It offered this as a follow-up after the robotics page was pushed. It added `AI_LOG.md`, `AGENTS.md`, `CLAUDE.md` and `demo/robotics.html` to the "Files" section, and changed nothing else in the README.
 - **What we decided and why:** Approved, so the README matches what's in the repo.
 - **Files changed:** `README.md`, `AI_LOG.md`
+
+### 2026-12-02: Merge main into restructure-and-intro
+- **Who:** Rolando (ram10000-nyu) with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Branch merge (README, CLAUDE.md, header of `demo/index.html`)
+- **What we asked the AI:** Read the diff between `restructure-and-intro` and `main`, then merge `main` into the branch and resolve the conflicts.
+- **What the AI suggested or did:** It found three conflicts and resolved them as it proposed:
+  - `CLAUDE.md`: kept the branch's guidelines and project rules, with main's `@AGENTS.md` line at the top so `AGENTS.md` still loads.
+  - `README.md`: kept the branch's file tree and added `AI_LOG.md`, `AGENTS.md`, `CLAUDE.md` and `demo/robotics.html` to it.
+  - `demo/index.html`: kept the branch's header tools and added the robotics link above them. It moved the link's inline style into a `.brand .more` class that uses `--signal-text`, the AA-safe blue required by the project rules.
+- **What we decided and why:** Approved the proposed resolutions, so main's robotics page and AI log come into the restructured demo without losing either side's work.
+- **Files changed:** `CLAUDE.md`, `README.md`, `demo/index.html`, `demo/css/style.css`, `AI_LOG.md` (plus `AGENTS.md` and `demo/robotics.html` brought in from main)
