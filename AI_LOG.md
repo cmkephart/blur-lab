@@ -1,0 +1,78 @@
+# AI usage log
+
+The class asks how we used AI on this project, so this file records every AI-assisted work session.
+
+**Rules (for people and AI agents):**
+- Add a new entry at the **bottom** for each session or major step. Never edit or delete someone else's entry.
+- Use the template below exactly, and use real dates (YYYY-MM-DD).
+- Record what the **person decided** and why, not just what the AI produced. If the AI suggested something and the person rejected or changed it, say so.
+- List the files that changed. If nothing changed, write "None".
+
+## Template
+
+```
+### YYYY-MM-DD: <short title>
+- **Who:** <team member> with <AI tool and model>
+- **Part of the project:** <e.g. Fix A, Fix B, Robotics page, README>
+- **What we asked the AI:** <the request, in a sentence or two>
+- **What the AI suggested or did:** <summary>
+- **What we decided and why:** <the person's decisions, including rejected suggestions>
+- **Files changed:** <paths, or "None">
+```
+
+---
+
+## Entries
+
+### 2026-12-02: Kickoff for the robotics page
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Robotics page
+- **What we asked the AI:** Read the README and existing site. Plan a new page showing how the papers' topic (motion blur breaking robot vision) applies to real-world robotics, as an interactive display. Keep a log of AI use.
+- **What the AI suggested or did:** It read `README.md` and `demo/index.html`. It started planning without asking first and was stopped. It then proposed:
+  - the page in its own file, so it doesn't conflict with teammates editing Fix A and Fix B in `index.html`
+  - this log's format
+  - five robotics cases: robot coworkers (cobots), teaching humanoids by video, agile drones, legged/mobile robots, sports robots
+  - two layouts: (A) a case picker with a small simulator, or (B) a simpler card gallery
+  - either matching the current design or a new look
+- **What we decided and why:**
+  - **Ground rule:** the AI must discuss and get explicit approval on layout, content and design before creating anything. The team wants to own the decisions.
+  - **Own file:** approved: `demo/robotics.html`, with only a one-line link added to `index.html`.
+  - **Log format:** approved. Every AI agent working in the repo must log here automatically in the same format.
+  - **Cases:** all five approved. They match what the group already had in mind.
+  - **Layout:** A, because the team wants interactivity and wants visitors to see both what each case is and how the fixes work.
+  - **Design:** matching the current design doesn't matter, because the team is reworking the UI tomorrow.
+  - **Still open:** what style the simulator's visuals should use.
+- **Files changed:** `AI_LOG.md` (created), `AGENTS.md` (created), `CLAUDE.md` (created)
+
+### 2026-12-02: Built the robotics page (first version)
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Robotics page
+- **What we asked the AI:** Decide how the simulator should look, then build the approved spec. Once it's tested against the existing site, push it to GitHub.
+- **What the AI suggested or did:**
+  - **Visual style:** simple flat 2D canvas graphics rather than real video clips (they can't react to sliders, and footage rights are an issue) or 3D (much more work with no clearer point).
+  - **The blur is physically modeled, not a filter.** Each frame averages copies of the scene across the exposure time, and blur in px = speed × exposure × focal length ÷ distance.
+  - **Citations checked with web search before use:**
+    - Falanga et al., Science Robotics 2020 (event-camera drone dodging)
+    - H2O, arXiv 2403.04436 (humanoid teleoperation from an RGB camera)
+    - Ultimate SLAM, RA-L 2018
+    - DeepMind table tennis, arXiv 2408.03906
+    - ISO/TS 15066 and NIST's speed and separation monitoring work
+  - **Dropped one claim:** it couldn't confirm the camera hardware of the table-tennis robot, so the page makes no claim about it.
+  - **Built `demo/robotics.html`** with:
+    - five cases and a slow-motion scene
+    - speed and exposure sliders
+    - a frame vs. event camera toggle
+    - an off-the-shelf vs. blur-trained model toggle
+    - a Tracking / Slipping / Lost verdict and what the robot does as a result
+    - three info cards per case and an at-a-glance table
+  - **Added a one-line link** in `demo/index.html`.
+  - **Tested in a browser:**
+    - every case, the event view, and phone width (no sideways scrolling)
+    - `index.html` still loads, with no new console errors
+    - fixed two labels that the overlay chips covered
+- **What we decided and why:**
+  - Approved simple 2D visuals and the spec as proposed.
+  - Matching the current design doesn't matter, since the UI gets redesigned tomorrow, so styling stays as easy-to-swap CSS variables.
+  - The page openly says which parts are illustrative: the verdict thresholds, the "trained model tolerates 2× blur" assumption, and our own reading of the papers for the drone and legged cases.
+  - Asked for it to be pushed to GitHub after testing.
+- **Files changed:** `demo/robotics.html` (created), `demo/index.html` (one link added), `AI_LOG.md`
