@@ -22,9 +22,9 @@ export function drawMirrored(ctx, src, w, h, mirror) {
 }
 
 // The current video frame at working resolution (640 px wide).
-// raw: the camera frame as captured. Motion analysis (Fix A's patches, Fix B's events) reads this.
-// canvas: the image the rest of the lab sees (pose model, views, blur tools). It equals raw,
-//         or in slow shutter mode the average of the last few raw frames.
+// raw: the camera frame as captured. Only used to build `canvas`.
+// canvas: the image every computation reads (motion analysis, events, pose model, views,
+//         blur tools). It equals raw, or in slow shutter mode the average of the last few raw frames.
 const frameCanvas = makeCanvas(640, 480), rawCanvas = makeCanvas(640, 480);
 export const frame = {
   canvas: frameCanvas, ctx: readableCtx(frameCanvas),

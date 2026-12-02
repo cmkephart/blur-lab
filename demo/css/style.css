@@ -26,6 +26,7 @@ button, input, select { font: inherit; color: inherit; }
 .top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; padding: 28px clamp(16px, 4vw, 48px) 20px; }
 .brand h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 3.4rem); line-height: 1; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; }
 .brand p { margin: 6px 0 0; color: var(--muted); max-width: 52ch; }
+.brand .credit { margin: 0 0 10px; max-width: none; }
 .top-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 16px; }
 .shutter-n { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; font-weight: 600; }
 .shutter-n input { width: 90px; accent-color: var(--signal); }
@@ -133,8 +134,12 @@ html.intro-open, html.intro-open body { overflow: hidden; }
 .intro.leaving { opacity: 0; pointer-events: none; }
 .intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; }
 .intro.live canvas, .intro.frozen canvas { opacity: 1; }
-.intro-shade { position: absolute; inset: 0; background: rgba(5, 8, 12, 0); transition: background 1s ease; }
-.intro.reading .intro-shade { background: rgba(5, 8, 12, .62); }
+/* darkens only the left and right edges where the text sits, so the subject in the middle stays clear */
+.intro-shade {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; pointer-events: none;
+  background: linear-gradient(90deg, rgba(5,8,12,.86) 0%, rgba(5,8,12,.7) 26%, rgba(5,8,12,0) 38%, rgba(5,8,12,0) 62%, rgba(5,8,12,.7) 74%, rgba(5,8,12,.86) 100%);
+}
+.intro.reading .intro-shade { opacity: 1; }
 .intro-bottom {
   position: absolute; left: 16px; right: 16px; bottom: max(12%, 80px);
   display: flex; flex-direction: column; align-items: center; gap: 12px; transition: opacity .4s ease;
@@ -162,16 +167,49 @@ html.intro-open, html.intro-open body { overflow: hidden; }
 .intro.reading .intro-focus { opacity: .55; }
 @keyframes focus-pulse { 50% { box-shadow: 0 0 0 10px rgba(255, 181, 46, .12), 0 0 52px rgba(255, 181, 46, .7), inset 0 0 24px rgba(255, 181, 46, .35); } }
 @media (prefers-reduced-motion: reduce) { .intro-focus { animation: none; } }
-.intro-lines {
-  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
-  gap: clamp(20px, 5vh, 48px); padding: 16px 16px 96px; pointer-events: none;
+/* text columns on the left and right thirds; lines appear in document order */
+.intro-side {
+  position: absolute; top: 84px; bottom: 88px; width: min(30vw, 440px);
+  display: flex; flex-direction: column; gap: clamp(16px, 3.2vh, 32px); pointer-events: none;
 }
+.intro-side.left { left: clamp(16px, 3vw, 48px); }
+.intro-side.right { right: clamp(16px, 3vw, 48px); text-align: right; }
 .intro-line {
-  margin: 0; max-width: 28ch; text-align: center; text-wrap: balance;
-  font-size: clamp(1.4rem, 3.6vw, 2.6rem); line-height: 1.2; font-weight: 700; font-stretch: 85%;
-  opacity: 0; transform: translateY(10px); transition: opacity 1.4s ease, transform 1.4s ease;
+  margin: 0; text-wrap: pretty; visibility: hidden;
+  font-size: clamp(1rem, 1.6vw, 1.45rem); line-height: 1.3; font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
 }
-.intro-line.show { opacity: 1; transform: none; }
+.intro-line.show { visibility: visible; animation: line-in 1.4s ease both; }
+.intro-line.final { margin-top: auto; font-weight: 800; color: #FFB52E; }   /* sits by the button */
+@keyframes line-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { @keyframes line-in { from { opacity: 0; } to { opacity: 1; } } }
+.credit { margin: 0; font-size: 0.8125rem; font-weight: 600; letter-spacing: .01em; }
+.intro-credit {
+  position: absolute; top: 16px; left: 16px; max-width: min(60%, 640px); z-index: 1;
+  color: rgba(255, 255, 255, .85); text-shadow: 0 1px 3px rgba(0, 0, 0, .7); pointer-events: none;
+}
+.intro-voice {
+  position: absolute; top: 12px; right: 16px; z-index: 1; display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(0, 0, 0, .45); color: #fff; border: 1.5px solid rgba(255, 255, 255, .35);
+  border-radius: 999px; padding: 7px 14px 7px 10px; font-weight: 600; font-size: 0.875rem; cursor: pointer;
+}
+.intro-voice:hover { border-color: rgba(255, 255, 255, .7); }
+.intro-voice .mute { display: none; }
+.intro-voice[data-state="off"] .waves { display: none; }
+.intro-voice[data-state="off"] .mute { display: inline; }
+.intro-voice[data-state="locked"] { border-color: #FFB52E; animation: voice-nudge 1.8s ease-in-out infinite; }
+@keyframes voice-nudge { 50% { box-shadow: 0 0 0 6px rgba(255, 181, 46, .25); } }
+@media (prefers-reduced-motion: reduce) { .intro-voice[data-state="locked"] { animation: none; } }
+
+/* narrow / portrait screens: no room for side columns, so show only the current line, at the bottom */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .intro-shade { background: linear-gradient(180deg, rgba(5,8,12,.55) 0%, rgba(5,8,12,0) 22%, rgba(5,8,12,0) 55%, rgba(5,8,12,.85) 78%, rgba(5,8,12,.9) 100%); }
+  .intro-side, .intro-side.right { top: auto; left: 16px; right: 16px; bottom: 76px; width: auto; text-align: left; }
+  .intro-line { display: none; font-size: clamp(1.05rem, 4.4vw, 1.35rem); }
+  .intro-line.show:not(.past) { display: block; }
+  .intro-line.final { margin-top: 0; }
+  .intro-credit { max-width: calc(100% - 32px); top: 60px; }
+}
 .intro-skip {
   position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1;
   background: transparent; color: rgba(255, 255, 255, .65); border: 1.5px solid rgba(255, 255, 255, .3);

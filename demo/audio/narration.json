@@ -1,0 +1,37 @@
+{
+  "model": "Kokoro-82M v1.0",
+  "voice": "af_heart",
+  "speed": 1.0,
+  "lines": [
+    {
+      "file": "narration-1.mp3",
+      "text": "Human pose estimation is critical for multiple applications in sports science, physical therapy and AR/VR implementations",
+      "seconds": 8.55
+    },
+    {
+      "file": "narration-2.mp3",
+      "text": "But what do we do when motion is fast or lighting conditions degrade pose estimation?",
+      "seconds": 5.25
+    },
+    {
+      "file": "narration-3.mp3",
+      "text": "There are thousands of hours of data from broadcasted games, sports events or action films.",
+      "seconds": 5.31
+    },
+    {
+      "file": "narration-4.mp3",
+      "text": "This is temporally rich data that is captured at the standard but sparse 30 frames per second — insufficient for reliable pose estimation.",
+      "seconds": 8.73
+    },
+    {
+      "file": "narration-5.mp3",
+      "text": "In this creative assignment for the course Robot Perception, we’ll showcase two solutions to this problem.",
+      "seconds": 5.93
+    },
+    {
+      "file": "narration-6.mp3",
+      "text": "Click the lower right corner to enter the Blur Lab.",
+      "seconds": 2.62
+    }
+  ]
+}

@@ -65,14 +65,15 @@ function onSourceReady(label) {
 function showStartError(msg) { const e = $("#startErr"); e.textContent = msg; e.hidden = false; }
 
 // ---------- main loop ----------
-// Motion analysis reads the raw frame; everything else reads frame.canvas, which in
-// slow shutter mode is the average of the last few raw frames.
+// The raw camera frame is only used to build frame.canvas (in slow shutter mode, the average of
+// the last few raw frames). Everything after that (motion analysis, events, the pose model,
+// the views and both blur tools) reads frame.canvas, i.e. the frame AFTER the blur.
 function capture() {
   drawMirrored(frame.rawCtx, video, frame.W, frame.H, mirror);
   averager.push(frame.rawCtx, frame.W, frame.H);
   composeFrame();
-  analyzeMotion(frame.raw);
-  analyzeEvents(frame.raw, controls.evThr);
+  analyzeMotion(frame.canvas);
+  analyzeEvents(frame.canvas, controls.evThr);
   detect("live", frame.canvas);
   updateTracking(motionLevel());
   dirty = true;

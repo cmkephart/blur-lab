@@ -8,9 +8,15 @@ const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/p
 // state: "idle" | "loading" | "ready" | "failed". live / a / b hold the latest landmarks per stream.
 export const pose = { state: "idle", live: null, a: null, b: null };
 
-// One model per image stream, because VIDEO mode tracks from the previous frame:
-// live = the camera image, a = Fix A's training image, b = Fix B's training image.
-const models = { live: null, a: null, b: null };
+// Streams: live = the camera image, a = Fix A's training image, b = Fix B's training image.
+//
+// PER_FRAME = true: every image is judged on its own (MediaPipe IMAGE mode). This is what lets
+// blur show up in the confidence numbers. In VIDEO mode the model tracks from the previous frame
+// and smooths its outputs over time. Measured on a blurred forearm (64 px smear), wrist confidence
+// fell 0.93 → 0.60 per frame, but stayed at 0.89 on the first blurred frame in VIDEO mode and only
+// dropped after ~10 blurred frames in a row, longer than a swing lasts. Set false to compare.
+export const PER_FRAME = true;
+const models = { live: null, a: null, b: null };   // in IMAGE mode one model serves all three
 
 export async function loadPose(onState = () => {}) {
   if (pose.state !== "idle") return;
@@ -18,10 +24,13 @@ export async function loadPose(onState = () => {}) {
   try {
     const vision = await FilesetResolver.forVisionTasks(WASM);
     const make = delegate => PoseLandmarker.createFromOptions(vision, {
-      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 1,
+      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: PER_FRAME ? "IMAGE" : "VIDEO", numPoses: 1,
       minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
     });
-    const makeAll = async d => { models.live = await make(d); models.a = await make(d); models.b = await make(d); };
+    const makeAll = async d => {
+      if (PER_FRAME) { models.live = models.a = models.b = await make(d); return; }
+      models.live = await make(d); models.a = await make(d); models.b = await make(d);
+    };
     try { await makeAll("GPU"); } catch { await makeAll("CPU"); }
     pose.state = "ready"; onState("ready");
   } catch (err) {
@@ -37,7 +46,7 @@ export function detect(which, source) {
   const model = models[which];
   let lm = null;
   if (model) {
-    try { lm = model.detectForVideo(source, nextTs()).landmarks?.[0] || null; }
+    try { lm = (PER_FRAME ? model.detect(source) : model.detectForVideo(source, nextTs())).landmarks?.[0] || null; }
     catch (e) { console.warn(e); }
   }
   return (pose[which] = lm);

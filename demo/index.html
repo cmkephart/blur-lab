@@ -23,15 +23,28 @@
       <span id="introShutterLabel">Not fast enough? Try the slow shutter mode!</span>
     </label>
   </div>
-  <div class="intro-lines" aria-live="polite">
-    <p class="intro-line" id="introLine1">Human pose estimation is critical for multiple applications in sports science, physical therapy and AR/VR implementations</p>
-    <p class="intro-line" id="introLine2">But what do we do when motion is fast or lighting conditions degrade pose estimation?</p>
+  <!-- the lines are shown, and narrated, in document order: left column first, then right -->
+  <div class="intro-side left" aria-live="polite">
+    <p class="intro-line">Human pose estimation is critical for multiple applications in sports science, physical therapy and AR/VR implementations</p>
+    <p class="intro-line">But what do we do when motion is fast or lighting conditions degrade pose estimation?</p>
+    <p class="intro-line">There are thousands of hours of data from broadcasted games, sports events or action films.</p>
   </div>
+  <div class="intro-side right" aria-live="polite">
+    <p class="intro-line">This is temporally rich data that is captured at the standard but sparse 30 frames per second — insufficient for reliable pose estimation.</p>
+    <p class="intro-line">In this creative assignment for the course Robot Perception, we’ll showcase two solutions to this problem.</p>
+    <p class="intro-line final">Click the lower right corner to enter the Blur Lab.</p>
+  </div>
+  <p class="credit intro-credit">Creative 2 Assignment for ROB-GY 6203 by Caleb Kephart, Rolando Miranda Monge and Kartik Parameshwaran</p>
+  <button class="intro-voice" id="introVoice" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span id="introVoiceLabel">Click for narration</span>
+  </button>
   <button class="intro-skip" id="introSkip">Skip</button>
 </section>
 
 <header class="top">
   <div class="brand">
+    <p class="credit">Creative 2 Assignment for ROB-GY 6203 by Caleb Kephart, Rolando Miranda Monge and Kartik Parameshwaran</p>
     <h1>Blur Lab</h1>
     <p>Robots see the world in snapshots. Move fast enough and you smear between them. Break a pose tracker yourself, then compare two research fixes.</p>
     <div class="top-tools">
