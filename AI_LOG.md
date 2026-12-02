@@ -115,3 +115,15 @@ The class asks how we used AI on this project, so this file records every AI-ass
   - It checked light and dark mode in the browser pane. Contrast is at least 5.2:1 for the text in both states and both colour schemes. `tools/a11y-audit.mjs` still couldn't run because Node isn't installed.
 - **What we decided and why:** Wanted step 5 to clearly read as leaving the demo rather than another tab.
 - **Files changed:** `demo/index.html`, `demo/css/style.css`, `AI_LOG.md`
+
+### 2026-12-02: Robotics page aligned with the main site's UI conventions
+- **Who:** cmkep with Claude Code (Claude Opus 5.5)
+- **Part of the project:** Robotics page
+- **What we asked the AI:** Kartik asked the team to follow the UI packages and conventions he set up. Check whether the robotics page follows them, then bring it in line.
+- **What the AI suggested or did:** It compared `robotics.html` with `index.html` and `css/style.css`, reported the gaps, and on approval fixed them, all inside `robotics.html`:
+  - **Shared stylesheet:** the page now loads `css/style.css` instead of its own copy of the colour tokens, so it gets the vendored Archivo font (no more Google Fonts, so it works offline), the AA-safe `--signal-text` link colour, the `.btn` buttons and the focus ring. It kept only page-specific styles, overriding the few shared rules that clashed (`main` is a two-column grid in the demo; `.panel p` changed the stats' spacing).
+  - **Buttons and icons:** the case tabs use the demo's `.steps` style. "Back to the Blur Lab demo" is a `.btn text small` with the `i-back` icon. Pause is a `.btn quiet small` with `i-pause`/`i-play` icons and a Space `<kbd>`. The three icons are copied from the Bootstrap Icons sprite in `index.html`.
+  - **WCAG fixes:** under `prefers-reduced-motion` the simulation starts paused and the jump to the top doesn't scroll smoothly. The canvas has `role="img"` and an `aria-label` with the case, speed, exposure, peak blur and verdict. Arrow keys, Home and End move between the case tabs. Each table row has a real button, so keyboard users can open a case. The live verdict only changes when its text changes, so screen readers don't re-announce it every frame.
+  - **Checks:** in the browser pane, light and dark mode look right. There are no console errors and nothing loads from outside the site. Links measure 4.61:1 or better. Keyboard, pause/play and table buttons were exercised by script. `tools/a11y-audit.mjs` couldn't run because Node isn't installed, and reduced motion couldn't be emulated in the pane.
+- **What we decided and why:** Approved aligning the page so the whole site follows Kartik's conventions and the project's WCAG 2.2 AA rules. Only the robotics page (cmkep's own part) changed. No narration was added, since voice is optional.
+- **Files changed:** `demo/robotics.html`, `AI_LOG.md`
