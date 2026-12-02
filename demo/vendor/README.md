@@ -7,6 +7,7 @@ Copies of the third-party files the demo used to load from CDNs, so it runs with
 | `mediapipe/vision_bundle.mjs`, `mediapipe/wasm/*` | npm package `@mediapipe/tasks-vision@0.10.14` (`npm pack @mediapipe/tasks-vision@0.10.14`) | Apache-2.0, see `mediapipe/LICENSE` |
 | `mediapipe/pose_landmarker_lite.task` | https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task | Apache-2.0 (MediaPipe model) |
 | `fonts/archivo-latin.woff2`, `fonts/archivo-latin-ext.woff2` | Google Fonts, Archivo v25 (variable: weight 400–800, width 75–100%) | SIL Open Font License 1.1, see `fonts/OFL.txt` |
+| `bootstrap-icons/LICENSE`, for the 12 button icons inlined in `index.html` (8 of them get a 0.5 outline there) | npm package `bootstrap-icons@1.13.2` | MIT |
 
 The files are unchanged. `mediapipe/LICENSE` is the Apache-2.0 text from github.com/google-ai-edge/mediapipe.
 

@@ -1,12 +1,13 @@
 // Fix A (Bright, Chen & Zelek, MMSports '23): blur only the grid patches that moved.
 // analyzeMotion ranks the paper's 4×5 patches by motion; buildBlurA smears the top ones.
-import { $, makeCanvas, readableCtx, downscaleGray, blockMatch, frame } from "./util.js";
+import { $, clamp, makeCanvas, readableCtx, downscaleGray, blockMatch, frame } from "./util.js";
 import { pose, detect, drawSkeleton, armScore } from "./pose.js";
 
 const COLS = 5, ROWS = 4;               // the paper's patch grid
 const SW = 80, SH = 60;                 // motion is measured at this low resolution
 const PW = SW / COLS, PH = SH / ROWS;
 const SEARCH = 3;                       // block-matching radius, in low-res px
+export const GRID = { COLS, ROWS, SW, SH };   // scan.js measures motion on the same grid
 
 const small = makeCanvas(SW, SH), sctx = readableCtx(small);
 const outA = makeCanvas(), actx = outA.getContext("2d");
@@ -15,11 +16,11 @@ const diffImg = makeCanvas(SW, SH), dctx = diffImg.getContext("2d");
 
 const patches = Array.from({ length: COLS * ROWS }, () => ({ e: 0, angle: 0 }));
 const diffMap = new Float32Array(SW * SH);   // |this frame − last frame| per low-res pixel
-let ranked = [], prevGray = null, newest = 0;
+let ranked = [], prevGray = null, before = null, newest = 0;   // before: the frame prior to the newest (concept demo)
 
 export function resizeA(W, H) {
   outA.width = tmp.width = W; outA.height = tmp.height = H;
-  prevGray = null; diffMap.fill(0);
+  prevGray = null; before = null; diffMap.fill(0);
 }
 
 // The n patches with the most motion, highest first.
@@ -63,8 +64,34 @@ export function analyzeMotion(src) {
       patches[p].e = 0.6 * e + 0.4 * patches[p].e;
     }
   }
-  prevGray = g;
+  before = prevGray; prevGray = g;
   ranked = patches.map((p, i) => i).sort((a, b) => patches[b].e - patches[a].e);
+}
+
+// ---------- for the core concepts demos (conceptsA.js) ----------
+// Block matching for patch i, laid bare: the mismatch (sum of absolute differences, same sampling
+// as analyzeMotion) for every shift within ±SEARCH, the best shift, and both low-res frames.
+export function blockCosts(i) {
+  if (!before) return null;
+  const cur = prevGray, x0 = (i % COLS) * PW, y0 = Math.floor(i / COLS) * PH, n = 2 * SEARCH + 1, costs = new Float32Array(n * n);
+  let best = Infinity, bx = 0, by = 0;
+  for (let dy = -SEARCH; dy <= SEARCH; dy++) for (let dx = -SEARCH; dx <= SEARCH; dx++) {
+    let c = 0;
+    for (let y = y0; y < y0 + PH; y += 2) {
+      const sy = clamp(y - dy, 0, SH - 1) * SW;
+      for (let x = x0; x < x0 + PW; x += 2) c += Math.abs(cur[y * SW + x] - before[sy + clamp(x - dx, 0, SW - 1)]);
+    }
+    costs[(dy + SEARCH) * n + dx + SEARCH] = c;
+    if (c < best) { best = c; bx = dx; by = dy; }
+  }
+  return { costs, n, search: SEARCH, best: [bx, by], x0, y0, w: PW, h: PH, cur, prev: before, SW, SH };
+}
+// Where in patch i the newest frame changed most, in full-resolution pixels (a moving edge).
+export function hotSpot(i) {
+  const x0 = (i % COLS) * PW, y0 = Math.floor(i / COLS) * PH;
+  let best = -1, bx = x0, by = y0;
+  for (let y = y0; y < y0 + PH; y++) for (let x = x0; x < x0 + PW; x++) if (diffMap[y * SW + x] > best) { best = diffMap[y * SW + x]; bx = x; by = y; }
+  return { x: Math.round((bx + 0.5) * frame.W / SW), y: Math.round((by + 0.5) * frame.H / SH) };
 }
 
 // ---------- blur synthesis ----------

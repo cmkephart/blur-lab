@@ -95,17 +95,20 @@ export function setWalkA(n) {
   $$("#walkA [data-step]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.step === walkA)));
   $$("#walkSay [data-step]").forEach(d => { d.hidden = +d.dataset.step !== walkA; });
   $$('[data-panel="flow"] [data-from]').forEach(el => { el.hidden = walkA < +el.dataset.from; });
-  $("#walkBack").disabled = walkA === 1; $("#walkNext").disabled = walkA === 4;
+  $("#walkBack").disabled = $("#barBack").disabled = walkA === 1;
+  $("#walkNext").disabled = $("#barNext").disabled = walkA === 4;
+  const title = $(`#walkA [data-step="${walkA}"]`).textContent.replace(/^\d/, "").trim();   // drop the step number
+  $("#barLabel").textContent = `Step ${walkA} of 4 · ${title}`;
   onWalk();
 }
 export const stepWalkA = delta => setWalkA(walkA + delta);
 // onStep fires after every step change, so the view can update its captions and redraw.
 export function initWalkA(onStep) {
   $$("#walkA button").forEach(b => b.addEventListener("click", () => setWalkA(+b.dataset.step)));
-  $("#walkBack").addEventListener("click", () => stepWalkA(-1));
-  $("#walkNext").addEventListener("click", () => stepWalkA(1));
+  $$("#walkBack, #barBack").forEach(b => b.addEventListener("click", () => stepWalkA(-1)));
+  $$("#walkNext, #barNext").forEach(b => b.addEventListener("click", () => stepWalkA(1)));
   // Mouse clicks don't move focus to these buttons, so space still freezes right after a click.
-  $$("#walkA button, #walkBack, #walkNext").forEach(b => b.addEventListener("mousedown", e => e.preventDefault()));
+  $$("#walkA button, #walkBack, #walkNext, #barBack, #barNext").forEach(b => b.addEventListener("mousedown", e => e.preventDefault()));
   setWalkA(1);
   onWalk = onStep;
 }
